@@ -31,10 +31,16 @@ Create 2 main collections under your root: `users` and `pages`
    cloned the repo to `/var/www/receive-cash`, enter `/receive-cash/rc-be`
 4. Under `rc-fe/src/firebase-config.js`, fill in your Firebase credentials for the `firebaseConfig` constant
 5. Rename file `rc-be/env_sample.php` to `rc-be/env.php` and edit it with either your development or production database
-   as well as you email info
+   as well as your email info
 6. Under `rc-be/googleToken.php` enter values for variables `$service_account_email` and `$private_key`
 
 ## Develop
 
-Develop the front-end by `cd`'ing into `rc-fe` and running `npm install`, then `npm start`.
-Developing back-end is done from `rc-be` folder
+### Front-end
+
+`cd` into `rc-fe`, run `npm install`, then `npm start`.
+To enable logging in browser console, in `<App />` set state `logging` to `true`
+
+### Back-end
+
+`cd` into `rc-be` and install dependencies with `composer install`.
