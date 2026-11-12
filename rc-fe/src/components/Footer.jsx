@@ -12,7 +12,7 @@ export function Footer(props) {
           props.navigate('/')
         }
         }>
-          <span className={'text-muted'}>{process.env.REACT_APP_SITE_NAME} </span>
+          <span className={'text-muted'}>{import.meta.env.VITE_SITE_NAME} </span>
           <code className={'text-warning'}>beta</code>
         </Navbar.Brand>
         <Nav>

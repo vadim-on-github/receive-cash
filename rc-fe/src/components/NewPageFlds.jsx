@@ -14,7 +14,7 @@ export class NewPageFlds extends React.Component {
             />
             <InputGroup className="mt-3">
                 <InputGroup.Text id="url_addon">
-                    {process.env.REACT_APP_SITE_URL}/
+                    {import.meta.env.VITE_SITE_URL}/
                 </InputGroup.Text>
                 <Form.Control
                     placeholder="page-name"

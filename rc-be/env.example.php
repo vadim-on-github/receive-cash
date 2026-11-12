@@ -1,15 +1,13 @@
 <?php
-//dev
+//db
 $db_host = 'localhost';
 $db_user = 'secret';
 $db_pass = 'secret';
 $db_name = 'receive-cash';
 
-//prod
-//$db_host = 'secret';
-//$db_user = 'secret';
-//$db_pass = 'secret';
-//$db_name = 'secret';
+//firebase
+$service_account_email = '';
+$private_key = '';
 
 //global
 $emailHost = '';

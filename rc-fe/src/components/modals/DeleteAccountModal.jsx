@@ -14,7 +14,7 @@ export class DeleteAccountModal extends React.Component {
         let passwordCorrect;
         await this.setState({confirmingPassword: true})
         await axios({
-            url: process.env.REACT_APP_AUTH_HOST + '/confirm_password.php',
+            url: import.meta.env.VITE_AUTH_HOST + '/confirm_password.php',
             method: 'post',
             withCredentials: false,
             data: {

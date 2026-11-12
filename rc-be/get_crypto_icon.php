@@ -70,7 +70,21 @@ foreach ($logo_urls as $logo_url) {
     if ($logo_ext === 'svg') {
         $logo_data = file_get_contents_curl($logo_url, false);
         if (strpos($logo_data->headers['status'], '200') !== false) {
-            header('Content-type: ' . $logo_data->headers['content-type']);
+            // Header names differ in case between HTTP/1.1 ("Content-Type") and
+            // HTTP/2 ("content-type"), so don't rely on an exact key lookup.
+            $upstream_type = '';
+            foreach ($logo_data->headers as $header_name => $header_value) {
+                if (strtolower($header_name) === 'content-type') {
+                    $upstream_type = $header_value;
+                    break;
+                }
+            }
+            // This branch only fetches .svg candidates; fall back to the correct
+            // type when the upstream header is missing or mangled.
+            if (stripos($upstream_type, 'image/') !== 0) {
+                $upstream_type = 'image/svg+xml';
+            }
+            header('Content-type: ' . $upstream_type);
 //    header("Content-type: text/html");
 //    print_r($logo_data);
             echo join("\n", $logo_data->body);

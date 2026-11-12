@@ -35,9 +35,9 @@ class Header extends React.Component {
     } else if (this.props.body === 'cryptos') {
       pageTitle = this.props.userPageTitle
     } else if (this.props.body === 'userPages') {
-      pageTitle = prettifyBreadcrumbs(process.env.REACT_APP_SITE_NAME + ' / Your pages')
+      pageTitle = prettifyBreadcrumbs(import.meta.env.VITE_SITE_NAME + ' / Your pages')
     } else {
-      pageTitle = <NavLink to="/">{process.env.REACT_APP_SITE_NAME}</NavLink>;
+      pageTitle = <NavLink to="/">{import.meta.env.VITE_SITE_NAME}</NavLink>;
     }
     return (
       <Navbar bg={this.props.theme} variant={this.props.theme} className='main-header mb-4'>

@@ -49,7 +49,7 @@ class App extends React.Component {
 
   //<editor-fold desc="State">
   state = {
-    logging: false,
+    logging: true,
     theme: 'light',
     userPageTitle: '',
     cryptos: [],
@@ -642,7 +642,7 @@ class App extends React.Component {
     const send = () => {
       return new Promise(function (resolve, reject) {
         axios({
-          url: process.env.REACT_APP_AUTH_HOST + '/send_new_user_email_verif_code.php',
+          url: import.meta.env.VITE_AUTH_HOST + '/send_new_user_email_verif_code.php',
           method: 'post',
           withCredentials: false,
           data: {
@@ -683,7 +683,7 @@ class App extends React.Component {
     const saveNewUserPass = function () {
       return new Promise(function (resolve, reject) {
         axios({
-          url: process.env.REACT_APP_AUTH_HOST + '/set_new_user_password.php',
+          url: import.meta.env.VITE_AUTH_HOST + '/set_new_user_password.php',
           method: 'post',
           withCredentials: false,
           data: {
@@ -770,7 +770,7 @@ class App extends React.Component {
     const verifyUser = function () {
       return new Promise(function (resolve, reject) {
         axios({
-          url: process.env.REACT_APP_AUTH_HOST + '/verifyUser.php',
+          url: import.meta.env.VITE_AUTH_HOST + '/verifyUser.php',
           method: 'post',
           withCredentials: false,
           data: {
@@ -806,7 +806,7 @@ class App extends React.Component {
     const setPass = function () {
       return new Promise(function (resolve, reject) {
         axios({
-          url: process.env.REACT_APP_AUTH_HOST + '/set_new_user_password.php',
+          url: import.meta.env.VITE_AUTH_HOST + '/set_new_user_password.php',
           method: 'post',
           withCredentials: false,
           data: {
@@ -861,7 +861,7 @@ class App extends React.Component {
           pass: app.state.loginPass,
         }
         axios({
-          url: process.env.REACT_APP_AUTH_HOST + '/login.php',
+          url: import.meta.env.VITE_AUTH_HOST + '/login.php',
           method: 'post',
           withCredentials: false,
           data,
@@ -990,7 +990,7 @@ class App extends React.Component {
     const saveNewPassword = function () {
       return new Promise(function (resolve, reject) {
         axios({
-          url: process.env.REACT_APP_AUTH_HOST + '/change_password.php',
+          url: import.meta.env.VITE_AUTH_HOST + '/change_password.php',
           method: 'post',
           withCredentials: false,
           data: {
@@ -1038,7 +1038,7 @@ class App extends React.Component {
     const saveNewEmail = function () {
       return new Promise(function (resolve, reject) {
         axios({
-          url: process.env.REACT_APP_AUTH_HOST + '/change_email.php',
+          url: import.meta.env.VITE_AUTH_HOST + '/change_email.php',
           method: 'post',
           withCredentials: false,
           data: {
@@ -1142,7 +1142,7 @@ class App extends React.Component {
     const requestPasswordResetCode = function () {
       return new Promise(function (resolve, reject) {
         axios({
-          url: process.env.REACT_APP_AUTH_HOST + '/request_password_reset_code.php',
+          url: import.meta.env.VITE_AUTH_HOST + '/request_password_reset_code.php',
           method: 'post',
           withCredentials: false,
           data: {
@@ -1180,7 +1180,7 @@ class App extends React.Component {
     const requestPasswordReset = function () {
       return new Promise(function (resolve, reject) {
         axios({
-          url: process.env.REACT_APP_AUTH_HOST + '/verify_password_reset_code.php',
+          url: import.meta.env.VITE_AUTH_HOST + '/verify_password_reset_code.php',
           method: 'post',
           withCredentials: false,
           data: {
@@ -1224,7 +1224,7 @@ class App extends React.Component {
     const resetPassword = function () {
       return new Promise(function (resolve, reject) {
         axios({
-          url: process.env.REACT_APP_AUTH_HOST + '/reset_password.php',
+          url: import.meta.env.VITE_AUTH_HOST + '/reset_password.php',
           method: 'post',
           withCredentials: false,
           data: {
@@ -1261,7 +1261,7 @@ class App extends React.Component {
     const get_custom_token = function () {
       return new Promise(function (resolve, reject) {
         axios({
-          url: process.env.REACT_APP_AUTH_HOST + '/create_custom_token.php',
+          url: import.meta.env.VITE_AUTH_HOST + '/create_custom_token.php',
           method: 'post',
           withCredentials: false,
           data: {
@@ -1282,7 +1282,7 @@ class App extends React.Component {
     const delete_email_account = () => {
       return new Promise(function (resolve, reject) {
         axios({
-          url: process.env.REACT_APP_AUTH_HOST + '/delete_account.php',
+          url: import.meta.env.VITE_AUTH_HOST + '/delete_account.php',
           method: 'post',
           withCredentials: false,
           data: {
@@ -1375,7 +1375,7 @@ class App extends React.Component {
     const delete_email_account = () => {
       return new Promise(function (resolve, reject) {
         axios({
-          url: process.env.REACT_APP_AUTH_HOST + '/delete_new_account.php',
+          url: import.meta.env.VITE_AUTH_HOST + '/delete_new_account.php',
           method: 'post',
           withCredentials: false,
           data: {

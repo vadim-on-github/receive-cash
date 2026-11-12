@@ -24,15 +24,67 @@ Create 2 main collections under your root: `users` and `pages`
 
 ## Set environment variables
 
+The frontend reads its configuration from Vite env files under `rc-fe`. All `VITE_*` variables are
+baked into the JavaScript bundle at build time (not read at runtime), so they must be present when
+the dev server starts or when `npm run build` is executed.
+
+### Frontend env files (`rc-fe`)
+
+| File                | Loaded                       | Committed | Purpose                                  |
+|---------------------|------------------------------|-----------|------------------------------------------|
+| `.env`              | all modes                    | yes       | values shared by every environment       |
+| `.env.development`  | `npm start` (dev server) only | yes       | values used while developing             |
+| `.env.production`   | `npm run build` only         | yes       | values used in a production build        |
+| `.env.local`        | all modes                    | no (gitignored) | your secret credentials            |
+
+If a variable is defined in several files, the more specific file wins:
+`.env.[mode].local` > `.env.[mode]` > `.env.local` > `.env`.
+
+Variables used by the app:
+
+- `VITE_SITE_NAME` — site title shown in the header, footer and browser tab
+- `VITE_SITE_URL` — used to build the public share links
+- `VITE_AUTH_HOST` — base URL of the backend endpoints
+- `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_DATABASE_URL`,
+  `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`,
+  `VITE_FIREBASE_APP_ID` — Firebase web app credentials, read by `src/firebase-config.js`
+
 1. Clone the repo onto your local server, e.g. `/var/www/receive-cash`
-2. Under `rc-fe/package.json` edit the `proxy` value entering your local server's host and port,
-   e.g. http://localhost:80
-3. Under `rc-fe/.env.development` for `REACT_APP_AUTH_HOST` value, enter the path to the backend of the app, e.g. if you
-   cloned the repo to `/var/www/receive-cash`, enter `/receive-cash/rc-be`
-4. Under `rc-fe/src/firebase-config.js`, fill in your Firebase credentials for the `firebaseConfig` constant
-5. Rename file `rc-be/env_sample.php` to `rc-be/env.php` and edit it with either your development or production database
-   as well as your email info
-6. Under `rc-be/googleToken.php` enter values for variables `$service_account_email` and `$private_key`
+2. Under `rc-fe/vite.config.js` edit the dev-server proxy target to your local backend host and
+   port, e.g. `http://localhost:80`
+3. `.env`, `.env.development` and `.env.production` ship with working values for this project's
+   layout; adjust them if yours differs (e.g. `VITE_AUTH_HOST` in `.env.development` if the
+   backend is reachable under another local path)
+4. Create `rc-fe/.env.local` (it is gitignored) and add your Firebase web app credentials to it:
+   ```
+   VITE_FIREBASE_API_KEY=...
+   VITE_FIREBASE_AUTH_DOMAIN=...
+   VITE_FIREBASE_DATABASE_URL=...
+   VITE_FIREBASE_PROJECT_ID=...
+   VITE_FIREBASE_STORAGE_BUCKET=...
+   VITE_FIREBASE_MESSAGING_SENDER_ID=...
+   VITE_FIREBASE_APP_ID=...
+   ```
+
+### Backend env file (`rc-be`)
+
+Rename file `rc-be/env.example.php` to `rc-be/env.php` (it is gitignored) and edit it with your
+database credentials (`$db_host`, `$db_user`, `$db_pass`, `$db_name`), your email info
+(`$emailHost`, `$emailUser`, `$emailPass`, `$emailReplyToAddr`, `$emailReplyToName`) and your
+Firebase service account credentials (`$service_account_email` and `$private_key`, taken from the
+service account's JSON key file). Unlike the frontend values, `env.php` is read by every backend
+script at request time.
+
+### Live (production) environment
+
+The tracked env files provide everything except the secrets:
+
+- Frontend: `VITE_SITE_NAME` and `VITE_SITE_URL` come from `.env`, and `VITE_AUTH_HOST` from
+  `.env.production`. The `VITE_FIREBASE_*` credentials are not committed, so provide them where
+  the production build runs — as environment variables in CI, or as a gitignored
+  `rc-fe/.env.production.local` on the build machine
+- Backend: create `rc-be/env.php` with the production `$db_*`, `$email*` and Firebase service
+  account values
 
 ## Develop
 

@@ -102,7 +102,7 @@ class Crypto extends Component {
                     <Card.Body>
                         <div className="logo-wrapper">
                             <Card.Img className='logo' variant="top"
-                                      src={`${process.env.REACT_APP_AUTH_HOST}/get_crypto_icon.php?name=${this.props.name}&symbol=${this.props.symbol}&default=${encodeURIComponent(this.props.logo)}`}
+                                      src={`${import.meta.env.VITE_AUTH_HOST}/get_crypto_icon.php?name=${this.props.name}&symbol=${this.props.symbol}&default=${encodeURIComponent(this.props.logo)}`}
                             />
                         </div>
                     </Card.Body>
@@ -120,7 +120,7 @@ class Crypto extends Component {
                 >
                     <Modal.Header closeButton>
                         <img
-                            src={`${process.env.REACT_APP_AUTH_HOST}/get_crypto_icon.php?name=${this.props.name}&symbol=${this.props.symbol}&default=${encodeURIComponent(this.props.icon)}`}
+                            src={`${import.meta.env.VITE_AUTH_HOST}/get_crypto_icon.php?name=${this.props.name}&symbol=${this.props.symbol}&default=${encodeURIComponent(this.props.icon)}`}
                             alt='' className='me-2 logo'
                         />
                         <span className='title'>{this.props.name} <sup>{this.props.symbol}</sup></span>
@@ -191,7 +191,7 @@ class Crypto extends Component {
                                     network={network}
                                     text={this.props.address}
                                     disabled={this.props.pageSlug === 'draft'}
-                                    link={`${process.env.REACT_APP_SITE_URL}/${this.props.pageSlug}/${this.props.symbol}`}
+                                    link={`${import.meta.env.VITE_SITE_URL}/${this.props.pageSlug}/${this.props.symbol}`}
                                 />
                             })
 

@@ -8,11 +8,13 @@
 
 # production
 /rc-fe/build
+/rc-fe/dist
 
 # development
 .idea
 /rc-be/php_errors.log
 /rc-fe/src/firebase-config.production.js
+.junie
 
 # misc
 /rc-fe/.DS_Store
@@ -27,6 +29,28 @@
 
 /rc-be/env.php
 
+# firebase / google service account keys
+/rc-be/*.pem
+/rc-be/service-account*.json
+
 #composer
 /rc-be/vendor
 /rc-be/.DS_Store
+
+# editor backups / swaps (may contain copies of credential files)
+*.bak
+*~
+*.orig
+*.swp
+
+# database dumps (contain user data)
+/*.sql
+/rc-be/*.sql
+
+# os junk (any level)
+.DS_Store
+Thumbs.db
+
+# php / composer misc
+/rc-be/error_log
+/rc-be/composer.phar

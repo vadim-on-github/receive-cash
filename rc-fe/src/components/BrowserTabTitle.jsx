@@ -4,7 +4,7 @@ const BrowserTabTitle = ({subtitle}) => {
     useEffect(() => {
         if (subtitle && subtitle !== '') {
             const prevTitle = document.title;
-            document.title = subtitle + ' - ' + process.env.REACT_APP_SITE_NAME;
+            document.title = subtitle + ' - ' + import.meta.env.VITE_SITE_NAME;
             return () => {
                 document.title = prevTitle;
             };

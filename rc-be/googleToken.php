@@ -3,15 +3,13 @@
 use Firebase\JWT\JWT;
 
 require_once 'vendor/autoload.php';
-
-// Get your service account's email address and private key from the JSON key file
-$service_account_email = "";
-$private_key = "";
+// Service account credentials ($service_account_email, $private_key) come from the gitignored env.php
+require_once 'env.php';
 
 function create_custom_token($uid)
 {
   global $service_account_email, $private_key;
-  
+
   $now_seconds = time();
   $payload = array(
     "iss" => $service_account_email,
@@ -21,7 +19,7 @@ function create_custom_token($uid)
     "exp" => $now_seconds + (60 * 60),  // Maximum expiration time is one hour
     "uid" => $uid
   );
-  
+
   try {
     return JWT::encode($payload, $private_key, "RS256");
   } catch (Exception $err) {

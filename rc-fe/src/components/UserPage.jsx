@@ -184,7 +184,7 @@ export class UserPage extends Component {
                                             <>
                                                 <InputGroup>
                                                     <InputGroup.Text id="url_beginning">
-                                                        {process.env.REACT_APP_SITE_URL}/
+                                                        {import.meta.env.VITE_SITE_URL}/
                                                     </InputGroup.Text>
                                                     <Form.Control
                                                         ref={this.slugEditFld}
@@ -207,7 +207,7 @@ export class UserPage extends Component {
                                             </>
                                         ) : (
                                             <CopyToClipboard
-                                                text={'https://' + process.env.REACT_APP_SITE_URL + '/' + page.id}
+                                                text={'https://' + import.meta.env.VITE_SITE_URL + '/' + page.id}
                                                 onCopy={() => {
                                                     this.setState({linkCopied: true}, () => {
                                                         setTimeout(() => {
@@ -229,7 +229,7 @@ export class UserPage extends Component {
                                                 >
                                                     <div>
                                                         <span className="text-muted">
-                                                            {process.env.REACT_APP_SITE_URL}/
+                                                            {import.meta.env.VITE_SITE_URL}/
                                                         </span>
                                                         {page.id}
                                                     </div>
@@ -295,7 +295,7 @@ export class UserPage extends Component {
                                                     <ShareDropdownItem
                                                         key={provider}
                                                         network={provider}
-                                                        link={process.env.REACT_APP_SITE_URL + '/' + this.props.page.id}
+                                                        link={import.meta.env.VITE_SITE_URL + '/' + this.props.page.id}
                                                         text={this.props.page.title}
                                                     />
                                                 )

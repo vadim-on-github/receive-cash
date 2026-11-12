@@ -22,7 +22,7 @@ class UserPageSharingModal extends Component {
                             return (
                                 <Col xxxxs={2} key={provider}>
                                     <ShareButton network={provider}
-                                                 link={process.env.REACT_APP_SITE_URL + '/' + this.props.pageSlug}
+                                                 link={import.meta.env.VITE_SITE_URL + '/' + this.props.pageSlug}
                                                  text={this.props.pageTitle}/>
                                 </Col>
                             )
@@ -30,7 +30,7 @@ class UserPageSharingModal extends Component {
                     </Row>
 
                     <div className="d-grid gap-2 mt-4">
-                        <CopyToClipboard text={process.env.REACT_APP_SITE_URL + '/' + this.props.pageSlug}
+                        <CopyToClipboard text={import.meta.env.VITE_SITE_URL + '/' + this.props.pageSlug}
                                          onCopy={() => {
                                              this.setState({linkCopied: true}, () => {
                                                  setTimeout(() => {
