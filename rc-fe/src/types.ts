@@ -1,0 +1,228 @@
+import type {ReactNode} from 'react';
+
+//region Theme & routing
+
+export type Theme = 'light' | 'dark';
+
+/** which screen the router is showing (App renders content based on it) */
+export type AppBody = 'home' | 'cryptos' | 'userPages' | 'privacy' | 'about';
+
+//endregion
+
+//region Crypto & user pages
+
+/** a single crypto receiving address entry on a page */
+export interface Crypto {
+  id: string;
+  name: string;
+  symbol: string;
+  address: string;
+  /** CoinGecko image URL (may be absent for some cryptos) */
+  logo?: string;
+  /** small version of the logo used in lists/modals */
+  icon?: string;
+}
+
+/** crypto search result from api.coingecko.com (AddCryptoForm) */
+export interface CoinSearchResult {
+  symbol: string;
+  name: string;
+  large?: string;
+  thumb?: string;
+}
+
+/** a page document as stored in the Firestore `pages` collection */
+export interface PageDocument {
+  title: string;
+  owner: string;
+  creationEpoch?: number;
+  updateEpoch?: number;
+  cryptos?: Crypto[];
+}
+
+/** a user page as stored in the Firestore `pages` collection, plus its doc id */
+export interface UserPage {
+  id: string;
+  /** drafts only carry the fields they have been given so far */
+  title?: string;
+  owner?: string;
+  creationEpoch?: number;
+  updateEpoch?: number;
+  cryptos?: Crypto[];
+  draft?: boolean;
+}
+
+/** fields a page is edited with (UserPage save) */
+export interface SavePageFields {
+  title: string;
+  newSlug?: string;
+}
+
+/** result of saving an edited page - used to show the "link already exists" error */
+export interface PageLinkError {
+  slug: string;
+  text: string;
+  pageIdBeingSaved?: string | null;
+}
+
+//endregion
+
+//region Auth & sharing
+
+/** social identity providers the app can authenticate with */
+export type SocialProvider = 'Facebook' | 'Twitter' | 'Google' | 'GitHub';
+
+/** how the login/registration modal is being used */
+export type AuthMethod = 'login' | 'register';
+
+/** every network SocialIcon & the share buttons know how to render */
+export type SocialNetwork = 'Google' | 'Facebook' | 'Twitter' | 'GitHub' | 'LinkedIn' | 'Telegram' | 'WhatsApp';
+
+//endregion
+
+//region Backend (rc-be PHP) endpoint responses
+
+/** login.php */
+export interface LoginResponse {
+  registered?: boolean;
+  password_set?: boolean;
+  pass_correct?: boolean;
+  uid?: string;
+  /** Firebase custom token to exchange for a session */
+  token?: string;
+  mysql_error?: string;
+}
+
+/** create_custom_token.php */
+export interface CustomTokenResponse {
+  pass_correct?: boolean;
+  token?: string;
+  mysql_error?: string;
+}
+
+/** change_password.php */
+export interface ChangePasswordResponse {
+  changed?: boolean;
+  mysql_error?: string;
+}
+
+/** change_email.php */
+export interface ChangeEmailResponse {
+  changed?: boolean;
+  new_uid?: string;
+  /** Firebase custom token for the new email's uid */
+  token?: string;
+  /** Firebase custom token to re-sign-in with the old uid so it can be deleted */
+  tokenForOldUid?: string;
+  error?: string;
+  curr_email_error?: string;
+  new_email_error?: string;
+  password_error?: string;
+}
+
+/** request_password_reset_code.php */
+export interface ResetCodeRequestResponse {
+  user_found?: boolean;
+  verif_code_email_sent?: boolean;
+  email_error?: string;
+  mysql_error?: string;
+}
+
+/** verify_password_reset_code.php */
+export interface VerifyResetCodeResponse {
+  user_found?: boolean;
+  verif_code_correct?: boolean;
+  mysql_error?: string;
+}
+
+/** reset_password.php */
+export interface ResetPasswordResponse {
+  user_found?: boolean;
+  verif_code_correct?: boolean;
+  password_reset?: boolean;
+  mysql_error?: string;
+}
+
+/** send_new_user_email_verif_code.php */
+export interface SendNewUserVerifCodeResponse {
+  registered?: boolean;
+  password_set?: boolean;
+  user_created?: boolean;
+  user_already_present?: boolean;
+  email_sent?: boolean;
+  email_error?: string;
+  mysql_error?: string;
+}
+
+/** verifyUser.php */
+export interface VerifyUserResponse {
+  verified?: boolean;
+  verif_error?: string;
+  cannot_find_user_to_verify?: boolean;
+  mysql_error?: string;
+}
+
+/** set_new_user_password.php */
+export interface SetNewUserPassResponse {
+  verified?: boolean;
+  password_set?: boolean;
+  uid?: string;
+  /** Firebase custom token to sign the freshly created user in */
+  firebase_token?: string;
+  /** Firebase custom token (used by setNewUserPass) */
+  token?: string;
+  verif_error?: string;
+  user_not_found?: boolean;
+  email_error?: string;
+  mysql_error?: string;
+}
+
+/** delete_new_account.php */
+export interface DeleteNewAccountResponse {
+  deleted?: boolean;
+  user_not_found?: boolean;
+  error?: string;
+  mysql_error?: string;
+}
+
+/** delete_account.php */
+export interface DeleteAccountResponse {
+  deleted?: boolean;
+  user_not_found?: boolean;
+  error?: string;
+  mysql_error?: string;
+}
+
+/** confirm_password.php */
+export interface ConfirmPasswordResponse {
+  pass_correct?: boolean;
+  mysql_error?: string;
+}
+
+//endregion
+
+//region Shared component prop shapes
+
+/** an image variant rendered by Jumbotron for a particular viewport */
+export interface JumbotronImage {
+  src: string;
+  alt?: string;
+}
+
+/** the narrowest-viewport variant additionally reserves vertical space via a height/width percentage */
+export interface JumbotronNarrowestImage extends JumbotronImage {
+  hwPercent: number;
+}
+
+export interface JumbotronProps {
+  id: string;
+  theme: Theme;
+  title: ReactNode;
+  description: string;
+  actions?: ReactNode;
+  img?: JumbotronImage;
+  imgForNarrowerVP?: JumbotronImage;
+  imgForNarrowestVP?: JumbotronNarrowestImage;
+}
+
+//endregion

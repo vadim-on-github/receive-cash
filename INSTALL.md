@@ -91,6 +91,7 @@ The tracked env files provide everything except the secrets:
 ### Front-end
 
 `cd` into `rc-fe`, run `npm install`, then `npm start`.
+Run `npm run typecheck` to type-check the frontend with TypeScript without emitting anything.
 To enable logging in browser console, in `<App />` set state `logging` to `true`
 
 ### Back-end

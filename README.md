@@ -33,7 +33,7 @@ web credentials are compiled into the frontend bundle; backend secrets live in `
 
 **Frontend (`rc-fe`)**
 
-- React 18, Vite, Sass
+- React 18, TypeScript, Vite, Sass
 - Bootstrap 5 (react-bootstrap, MDB React UI Kit), react-router
 - Firebase JS SDK (Firestore, Auth)
 - dnd-kit (drag & drop), qrcode.react / react-qr-code, react-select, axios
