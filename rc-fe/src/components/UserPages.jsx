@@ -1,4 +1,3 @@
-import React, {Component} from 'react';
 import {Col, Container, Row} from "react-bootstrap";
 import * as PropTypes from "prop-types";
 import {UserPage} from "./UserPage";
@@ -6,6 +5,7 @@ import {db} from '../firebase-config';
 import {deleteDoc, doc, setDoc, updateDoc} from 'firebase/firestore';
 import {NewUserPageForm} from "./NewUserPageForm";
 import BrowserTabTitle from "./BrowserTabTitle";
+import {useEffect, useRef, useState} from "react";
 
 UserPage.propTypes = {
     bg: PropTypes.any,
@@ -17,33 +17,33 @@ UserPage.propTypes = {
     updateTime: PropTypes.string
 };
 
-class UserPages extends Component {
-    state = {
-        pageLinkError: {
-            slug: '',
-            text: ''
-        },
-        pageIdBeingSaved: null
-    }
+function UserPages(props) {
+    const [pageLinkError, setPageLinkError] = useState({
+        slug: '',
+        text: ''
+    });
+    const [pageIdBeingSaved, setPageIdBeingSaved] = useState(null);
 
-    componentDidMount() {
-        this.props.getUserPages()
-        this.props.emptyCryptos();
-    }
+    // mirror the props so async flows read the latest values (same as class `this.props`)
+    const propsRef = useRef(props);
+    propsRef.current = props;
 
-    savePage = async (id, origFlds, flds) => {
-        const newSlugIsValid = await this.props.newUserPageSlugIsValid(flds.newSlug);
+    useEffect(() => {
+        props.getUserPages()
+        props.emptyCryptos();
+    }, []);
+
+    const savePage = async (id, origFlds, flds) => {
+        const newSlugIsValid = await props.newUserPageSlugIsValid(flds.newSlug);
         if (!newSlugIsValid) {
-            await this.setState({
-                pageLinkError: {
-                    slug: id,
-                    text: 'Page with this link already exists',
-                    pageIdBeingSaved: null
-                }
+            await setPageLinkError({
+                slug: id,
+                text: 'Page with this link already exists',
+                pageIdBeingSaved: null
             })
             return false;
         }
-        await this.setState({pageIdBeingSaved: id})
+        await setPageIdBeingSaved(id)
 
         const origFldsWithoutId = {...origFlds};
         delete origFldsWithoutId.id;
@@ -60,7 +60,7 @@ class UserPages extends Component {
 
         const newPages = [];
 
-        this.props.pages.forEach((page) => {
+        propsRef.current.pages.forEach((page) => {
             if (id === page.id) {
                 if (flds.newSlug) {
                     newPages.push({
@@ -80,75 +80,73 @@ class UserPages extends Component {
                 newPages.push(page);
             }
         })
-        this.props.setPages(newPages)
-        this.setState({pageIdBeingSaved: null})
+        propsRef.current.setPages(newPages)
+        setPageIdBeingSaved(null)
 
         return true;
     }
 
-    clearPageLinkError = (slug) => {
-        if (this.state.pageLinkError.slug === slug) {
-            this.setState({pageLinkError: {slud: '', text: ''}});
+    const clearPageLinkError = (slug) => {
+        if (pageLinkError.slug === slug) {
+            setPageLinkError({slug: '', text: ''});
         }
     }
 
-    render() {
-        return (
-            <>
-                <BrowserTabTitle subtitle={'Your pages'}/>
-                <Container className={'user-pages'}>
-                    <Row>
-                        {this.props.pages.map(page => {
-                            const locale = "en-CA";
-                            const dateOptions = {year: 'numeric', month: 'long', day: 'numeric'};
-                            const timeOptions = {hour: 'numeric', minute: '2-digit'}
-                            const creationEpoch = new Date(page.creationEpoch);
-                            const creationDate = creationEpoch.toLocaleDateString(locale, dateOptions);
-                            const creationTime = creationEpoch.toLocaleTimeString(locale, timeOptions);
-                            const updateEpoch = new Date(page.updateEpoch);
-                            const updateDate = updateEpoch.toLocaleDateString(locale, dateOptions);
-                            const updateTime = updateEpoch.toLocaleTimeString(locale, timeOptions);
-                            return (
-                                <Col key={page.id} xs={12} sm={6} lg={4}>
-                                    <UserPage
-                                        theme={this.props.theme}
-                                        page={page}
-                                        creationDate={creationDate}
-                                        creationTime={creationTime}
-                                        updateDate={updateDate}
-                                        updateTime={updateTime}
-                                        navigate={this.props.navigate}
-                                        save={this.savePage}
-                                        saving={this.state.pageIdBeingSaved === page.id || this.props.pageBeingDeleted === page.id}
-                                        delete={this.props.deleteUserPage}
-                                        deleteDraftPage={this.props.deleteDraftPage}
-                                        pageLinkError={this.state.pageLinkError}
-                                        clearPageLinkError={this.clearPageLinkError}
-                                        confirmModal={this.props.confirmModal}
-                                        saveCryptosToLocalStorage={this.props.saveCryptosToLocalStorage}
-                                    />
-                                </Col>
-                            )
-                        })}
-                        <Col xs={12} sm={6} lg={4}>
-                            <NewUserPageForm
-                                theme={this.props.theme}
-                                slugAlreadyExists={this.props.slugBeingSavedAlreadyExists}
-                                title={this.props.newPageTitle}
-                                slug={this.props.newPageSlug}
-                                setTitle={this.props.setNewPageTitle}
-                                setSlug={this.props.setNewPageSlug}
-                                save={this.props.savePage}
-                                saving={this.props.savingPage}
-                                loggedInUser={this.props.loggedInUser}
-                                clearFlds={this.props.clearNewPageFlds}
-                            />
-                        </Col>
-                    </Row>
-                </Container>
-            </>
-        );
-    }
+    return (
+        <>
+            <BrowserTabTitle subtitle={'Your pages'}/>
+            <Container className={'user-pages'}>
+                <Row>
+                    {props.pages.map(page => {
+                        const locale = "en-CA";
+                        const dateOptions = {year: 'numeric', month: 'long', day: 'numeric'};
+                        const timeOptions = {hour: 'numeric', minute: '2-digit'}
+                        const creationEpoch = new Date(page.creationEpoch);
+                        const creationDate = creationEpoch.toLocaleDateString(locale, dateOptions);
+                        const creationTime = creationEpoch.toLocaleTimeString(locale, timeOptions);
+                        const updateEpoch = new Date(page.updateEpoch);
+                        const updateDate = updateEpoch.toLocaleDateString(locale, dateOptions);
+                        const updateTime = updateEpoch.toLocaleTimeString(locale, timeOptions);
+                        return (
+                            <Col key={page.id} xs={12} sm={6} lg={4}>
+                                <UserPage
+                                    theme={props.theme}
+                                    page={page}
+                                    creationDate={creationDate}
+                                    creationTime={creationTime}
+                                    updateDate={updateDate}
+                                    updateTime={updateTime}
+                                    navigate={props.navigate}
+                                    save={savePage}
+                                    saving={pageIdBeingSaved === page.id || props.pageBeingDeleted === page.id}
+                                    delete={props.deleteUserPage}
+                                    deleteDraftPage={props.deleteDraftPage}
+                                    pageLinkError={pageLinkError}
+                                    clearPageLinkError={clearPageLinkError}
+                                    confirmModal={props.confirmModal}
+                                    saveCryptosToLocalStorage={props.saveCryptosToLocalStorage}
+                                />
+                            </Col>
+                        )
+                    })}
+                    <Col xs={12} sm={6} lg={4}>
+                        <NewUserPageForm
+                            theme={props.theme}
+                            slugAlreadyExists={props.slugBeingSavedAlreadyExists}
+                            title={props.newPageTitle}
+                            slug={props.newPageSlug}
+                            setTitle={props.setNewPageTitle}
+                            setSlug={props.setNewPageSlug}
+                            save={props.savePage}
+                            saving={props.savingPage}
+                            loggedInUser={props.loggedInUser}
+                            clearFlds={props.clearNewPageFlds}
+                        />
+                    </Col>
+                </Row>
+            </Container>
+        </>
+    );
 }
 
 export default UserPages;

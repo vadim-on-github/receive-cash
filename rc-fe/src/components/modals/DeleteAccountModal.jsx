@@ -1,152 +1,146 @@
-import React from "react";
 import {Alert, Button, Form, Modal} from "react-bootstrap";
 import axios from "axios";
+import {useState} from "react";
 
-export class DeleteAccountModal extends React.Component {
-    state = {
-        password: '',
-        passwordError: '',
-        confirmingPassword: false
-    }
+export function DeleteAccountModal(props) {
+    const [password, setPassword] = useState('');
+    const [passwordError, setPasswordError] = useState('');
+    const [confirmingPassword, setConfirmingPassword] = useState(false);
 
-    confirmPassword = async () => {
-        const app = this;
+    const confirmPassword = async () => {
         let passwordCorrect;
-        await this.setState({confirmingPassword: true})
+        await setConfirmingPassword(true)
         await axios({
             url: import.meta.env.VITE_AUTH_HOST + '/confirm_password.php',
             method: 'post',
             withCredentials: false,
             data: {
-                email: this.props.loggedInUser,
-                pass: this.state.password,
+                email: props.loggedInUser,
+                pass: password,
             },
             headers: {
                 'Content-Type': 'application/x-www-form-urlencoded'
             }
         }).then(function (response) {
-            if (app.props.logging) console.log(response.data);
+            if (props.logging) console.log(response.data);
             passwordCorrect = response.data.pass_correct;
         }).catch(function (error) {
             console.error(error);
         });
-        this.setState({confirmingPassword: false})
+        setConfirmingPassword(false)
         return passwordCorrect;
     }
 
-    formIsValid() {
-        return !this.props.deletingAccount & (this.props.loginProvider === 'email and password' ? this.state.password !== '' : true);
+    const formIsValid = () => {
+        return !props.deletingAccount & (props.loginProvider === 'email and password' ? password !== '' : true);
     }
 
-    deleteEmailPassAccount() {
-        this.confirmPassword().then(passwordCorrect => {
+    const deleteEmailPassAccount = () => {
+        confirmPassword().then(passwordCorrect => {
             if (passwordCorrect) {
-                this.props.confirmModal(
+                props.confirmModal(
                     "Are you sure you want to delete your account?",
-                    () => this.props.deleteAccount(this.state.password)
+                    () => props.deleteAccount(password)
                 )
             } else {
-                this.setState({passwordError: 'wrong password'})
+                setPasswordError('wrong password')
             }
         })
     }
 
-    deleteSocialAccount = () => {
-        this.props.confirmModal(
+    const deleteSocialAccount = () => {
+        props.confirmModal(
             "Are you sure you want to delete your account?",
-            () => this.props.deleteAccount()
+            () => props.deleteAccount()
         )
     }
 
-    passwordEntryHandler = (e) => {
+    const passwordEntryHandler = (e) => {
         const code = (e.keyCode ? e.keyCode : e.which);
         if (code === 13) { //Enter
-            if (this.formIsValid()) {
-                this.deleteEmailPassAccount()
+            if (formIsValid()) {
+                deleteEmailPassAccount()
             }
         }
     }
 
-    render() {
-        return (
-            <Modal dialogClassName={`${this.props.theme}-theme delete-account-form`}
-                   show={this.props.shown}
-                   onHide={() => {
-                       this.setState({password: ''})
-                       this.props.close()
-                   }}
-                   size={'sm'}
-            >
-                <Modal.Header closeButton>
-                    <Modal.Title>Account deletion</Modal.Title>
-                </Modal.Header>
-                <Modal.Body>
-                    {this.props.deleted ? (
-                        <Alert variant={"success"} className={'mb-0'}>
-                            Account deleted
-                        </Alert>
-                    ) : this.props.loginProvider === 'email and password' ? (
-                        <>
-                            <Form.Control
-                                type="password"
-                                placeholder={'Password'}
-                                autoFocus
-                                onKeyUp={this.passwordEntryHandler}
-                                onInput={(e) => this.setState({
-                                    password: e.currentTarget.value,
-                                    passwordTyped: true,
-                                    passwordError: ''
-                                })}
-                            />
-                            {this.state.passwordError === '' ? '' : (
-                                <Form.Text className={`d-block text-danger text-start text-input-error`}>
-                                    {this.state.passwordError}
-                                </Form.Text>
-                            )}
-                        </>
-                    ) : (
-                        <>
-                            <p>
-                                Your account's login method is {this.props.loginProvider}
-                            </p>
-                            <p className={'mb-0'}>
-                                In order to delete your account, you'll be asked to re-authenticate
-                                with {this.props.loginProvider}
-                            </p>
-                        </>
-                    )}
-                </Modal.Body>
-                <Modal.Footer className={'justify-content-center'}>
-                    {this.props.deleted ? (
-                        <Button
-                            variant="primary"
-                            onClick={this.props.close}
+    return (
+        <Modal dialogClassName={`${props.theme}-theme delete-account-form`}
+               show={props.shown}
+               onHide={() => {
+                   setPassword('')
+                   props.close()
+               }}
+               size={'sm'}
+        >
+            <Modal.Header closeButton>
+                <Modal.Title>Account deletion</Modal.Title>
+            </Modal.Header>
+            <Modal.Body>
+                {props.deleted ? (
+                    <Alert variant={"success"} className={'mb-0'}>
+                        Account deleted
+                    </Alert>
+                ) : props.loginProvider === 'email and password' ? (
+                    <>
+                        <Form.Control
+                            type="password"
+                            placeholder={'Password'}
                             autoFocus
+                            onKeyUp={passwordEntryHandler}
+                            onInput={(e) => {
+                                setPassword(e.currentTarget.value)
+                                setPasswordError('')
+                            }}
+                        />
+                        {passwordError === '' ? '' : (
+                            <Form.Text className={`d-block text-danger text-start text-input-error`}>
+                                {passwordError}
+                            </Form.Text>
+                        )}
+                    </>
+                ) : (
+                    <>
+                        <p>
+                            Your account's login method is {props.loginProvider}
+                        </p>
+                        <p className={'mb-0'}>
+                            In order to delete your account, you'll be asked to re-authenticate
+                            with {props.loginProvider}
+                        </p>
+                    </>
+                )}
+            </Modal.Body>
+            <Modal.Footer className={'justify-content-center'}>
+                {props.deleted ? (
+                    <Button
+                        variant="primary"
+                        onClick={props.close}
+                        autoFocus
+                    >
+                        Alright
+                    </Button>
+                ) : (
+                    <>
+                        <div className={
+                            "loading-flasher " + (props.deletingAccount || confirmingPassword ? 'visible' : '')
+                        }/>
+                        <Button
+                            variant="success"
+                            disabled={!formIsValid()}
+                            onClick={() => {
+                                if (props.loginProvider === 'email and password') {
+                                    deleteEmailPassAccount();
+                                } else {
+                                    deleteSocialAccount()
+                                }
+                            }}
                         >
-                            Alright
+                            Delete account
                         </Button>
-                    ) : (
-                        <>
-                            <div className={
-                                "loading-flasher " + (this.props.deletingAccount || this.state.confirmingPassword ? 'visible' : '')
-                            }/>
-                            <Button
-                                variant="success"
-                                disabled={!this.formIsValid()}
-                                onClick={() => {
-                                    if (this.props.loginProvider === 'email and password') {
-                                        this.deleteEmailPassAccount();
-                                    } else {
-                                        this.deleteSocialAccount()
-                                    }
-                                }}
-                            >
-                                Delete account
-                            </Button>
-                        </>
-                    )}
-                </Modal.Footer>
-            </Modal>
-        )
-    }
+                    </>
+                )}
+            </Modal.Footer>
+        </Modal>
+    )
 }

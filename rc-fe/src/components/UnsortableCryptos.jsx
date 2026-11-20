@@ -1,13 +1,10 @@
-import React from "react";
 import {LocalUnsortableCryptos} from "./LocalUnsortableCryptos";
 import {CloudUnsortableCryptos} from "./CloudUnsortableCryptos";
 
-export class UnsortableCryptos extends React.Component {
-    render() {
-        return this.props.pageSlug === 'draft' ? (
-            <LocalUnsortableCryptos {...this.props} />
-        ) : (
-            <CloudUnsortableCryptos {...this.props} />
-        );
-    }
+export function UnsortableCryptos(props) {
+    return props.pageSlug === 'draft' ? (
+        <LocalUnsortableCryptos {...props} />
+    ) : (
+        <CloudUnsortableCryptos {...props} />
+    );
 }

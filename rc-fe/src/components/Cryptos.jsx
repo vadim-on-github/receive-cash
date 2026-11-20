@@ -1,42 +1,40 @@
 import {Col, Container, Row} from "react-bootstrap";
 import AddCryptoForm from "./AddCryptoForm";
-import React from "react";
+import {useEffect} from "react";
 import PropTypes from 'prop-types';
 import SortableCryptos from './SortableCryptos';
 import {UnsortableCryptos} from "./UnsortableCryptos";
 import BrowserTabTitle from "./BrowserTabTitle";
 
-class Cryptos extends React.Component {
-    componentDidMount() {
-        this.props.clearNewPageFlds();
-    }
+function Cryptos(props) {
+    useEffect(() => {
+        props.clearNewPageFlds();
+    }, []);
 
-    render() {
-        return (
-            <Container>
-                <BrowserTabTitle
-                    subtitle={this.props.pageSlug === 'draft' ? 'New cryptos page' : this.props.pageTitle}/>
-                <Row className={'cryptos-page'}>
-                    {this.props.pageSlug === 'draft' || this.props.loggedInUserIsOwner ? (
-                        <>
-                            <SortableCryptos {...this.props}/>
-                            <Col xxxxs={12} xxxs={6} md={4} lg={3}>
-                                <AddCryptoForm
-                                    addCrypto={this.props.addCrypto}
-                                    theme={this.props.theme}
-                                    newCryptoNameError={this.props.newCryptoNameError}
-                                    clearNewCryptoNameError={this.props.clearNewCryptoNameError}
-                                    logging={this.props.logging}
-                                />
-                            </Col>
-                        </>
-                    ) : (
-                        <UnsortableCryptos {...this.props} />
-                    )}
-                </Row>
-            </Container>
-        );
-    }
+    return (
+        <Container>
+            <BrowserTabTitle
+                subtitle={props.pageSlug === 'draft' ? 'New cryptos page' : props.pageTitle}/>
+            <Row className={'cryptos-page'}>
+                {props.pageSlug === 'draft' || props.loggedInUserIsOwner ? (
+                    <>
+                        <SortableCryptos {...props}/>
+                        <Col xxxxs={12} xxxs={6} md={4} lg={3}>
+                            <AddCryptoForm
+                                addCrypto={props.addCrypto}
+                                theme={props.theme}
+                                newCryptoNameError={props.newCryptoNameError}
+                                clearNewCryptoNameError={props.clearNewCryptoNameError}
+                                logging={props.logging}
+                            />
+                        </Col>
+                    </>
+                ) : (
+                    <UnsortableCryptos {...props} />
+                )}
+            </Row>
+        </Container>
+    );
 }
 
 export default Cryptos;
