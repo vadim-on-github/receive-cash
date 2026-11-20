@@ -1,4 +1,6 @@
 import {Button, Card, Col, Dropdown, Form, InputGroup, ListGroup, Row} from "react-bootstrap";
+import {useNavigate} from "react-router-dom";
+import {useSelector} from "react-redux";
 import {DeleteIcon} from "./icons/DeleteIcon";
 import {CrossIcon} from "./icons/CrossIcon";
 import {TickIcon} from "./icons/TickIcon";
@@ -8,11 +10,12 @@ import ShareDropdownItem from "./ShareDropdownItem";
 import {CopyToClipboard} from "react-copy-to-clipboard";
 import {CopyIcon} from "./icons/CopyIcon";
 import {useRef, useState} from "react";
-import {useTheme, usePage} from '../context';
+import {deleteUserPage, deleteDraftPage} from '../state/pages';
+import {confirmModal} from '../state/ui';
 
 export function UserPage(props) {
-    const {theme} = useTheme();
-    const {navigate} = usePage();
+    const theme = useSelector((state) => state.theme.theme);
+    const navigate = useNavigate();
     const [editing, setEditing] = useState(false);
     const [linkCopied, setLinkCopied] = useState(false);
     const [newTitle, setNewTitle] = useState(props.page.title);
@@ -108,15 +111,15 @@ export function UserPage(props) {
                                 cancelEditing();
                             } else {
                                 if (page.draft) {
-                                    props.confirmModal(
+                                    confirmModal(
                                         "Are you sure you want to delete your draft page?",
-                                        props.deleteDraftPage
+                                        deleteDraftPage
                                     )
                                 } else {
-                                    props.confirmModal(
+                                    confirmModal(
                                         "Are you sure you want to delete page titled " + page.title + "?",
                                         () => {
-                                            props.delete(page.id, page.owner)
+                                            deleteUserPage(page.id, page.owner)
                                         }
                                     )
                                 }

@@ -1,14 +1,19 @@
 import {Col, Container, Row} from "react-bootstrap";
 import AddCryptoForm from "./AddCryptoForm";
 import {useEffect} from "react";
-import PropTypes from 'prop-types';
+import {useParams} from "react-router-dom";
+import {useSelector} from "react-redux";
 import SortableCryptos from './SortableCryptos';
 import {UnsortableCryptos} from "./UnsortableCryptos";
 import BrowserTabTitle from "./BrowserTabTitle";
-import {usePage} from '../context';
+import {clearNewPageFlds} from '../state/pages';
 
 function Cryptos() {
-    const {pageSlug, userPageTitle, loggedInUserIsOwner, clearNewPageFlds} = usePage();
+    const {pageSlug} = useParams();
+    const userPageTitle = useSelector((state) => state.page.userPageTitle);
+    const cryptosOwner = useSelector((state) => state.page.cryptosOwner);
+    const loggedInUser = useSelector((state) => state.account.loggedInUser);
+    const loggedInUserIsOwner = cryptosOwner !== '' && loggedInUser !== '' && cryptosOwner === loggedInUser;
 
     useEffect(() => {
         clearNewPageFlds();

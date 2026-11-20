@@ -1,14 +1,26 @@
 import React from "react";
 import {Button, Dropdown, NavDropdown} from "react-bootstrap";
+import {useNavigate, useParams} from "react-router-dom";
+import {useSelector} from "react-redux";
 import {BurgerIcon} from "./icons/BurgerIcon";
 import {KeyIcon} from "./icons/KeyIcon";
 import {DeleteIcon} from "./icons/DeleteIcon";
-import {useTheme, useSession, usePage} from '../context';
+import {logOut} from '../state/auth';
+import {
+  openChangeEmailModal,
+  openChangePasswordModal,
+  openDeleteAccountModal,
+  openLoginForm,
+  openRegForm,
+} from '../state/ui';
 
 export function MainMenu() {
-  const {theme} = useTheme();
-  const {loggedIn, loginProvider, openLoginForm, openRegForm, logOut, openChangeEmailModal, openChangePasswordModal, openDeleteAccountModal} = useSession();
-  const {body, pageSlug, navigate} = usePage();
+  const theme = useSelector((state) => state.theme.theme);
+  const loginProvider = useSelector((state) => state.account.loginProvider);
+  const loggedIn = useSelector((state) => state.account.loggedInUser !== '');
+  const body = useSelector((state) => state.route.body);
+  const {pageSlug} = useParams();
+  const navigate = useNavigate();
 
   const CustomMenuToggle = React.forwardRef(({children, onClick}, ref) => (
     <Button id='main-menu-toggle'

@@ -1,9 +1,9 @@
 import Jumbotron from "./Jumbotron";
 import {Button, Card, Col, Container, Row} from "react-bootstrap";
-import {useTheme} from '../context';
+import {useSelector} from "react-redux";
 
 export function Privacy() {
-    const {theme} = useTheme();
+    const theme = useSelector((state) => state.theme.theme);
     return (
         <>
             <Container>

@@ -1,8 +1,10 @@
-import React, {useRef, useState} from "react";
-import {useTheme, usePage} from '../context';
+import {useRef, useState} from "react";
+import {useSelector} from "react-redux";
 import {Button, Card, Form} from "react-bootstrap";
 import {components} from "react-select";
 import AsyncSelect from "react-select/async";
+import {LOGGING} from '../state/store';
+import {addCrypto, clearNewCryptoNameError} from '../state/cryptos';
 
 const {Option} = components
 
@@ -143,8 +145,8 @@ const CustomSingleValue = ({...props}) => {
 };
 
 function AddCryptoForm() {
-    const {theme} = useTheme();
-    const {addCrypto, newCryptoNameError, clearNewCryptoNameError, logging} = usePage();
+    const theme = useSelector((state) => state.theme.theme);
+    const newCryptoNameError = useSelector((state) => state.page.newCryptoNameError);
     const addCryptoBtn = useRef(null);
     const addCryptoForm = useRef(null);
     const cryptoNameInput = useRef(null); //todo see if we can get rid of these refs
@@ -166,7 +168,7 @@ function AddCryptoForm() {
         }
 
         const cryptoFromDropdown = allCryptos.filter((item) => item.value === cryptoNameInput.current.getValue()[0].value)[0];
-        if (logging) console.log(cryptoFromDropdown);
+        if (LOGGING) console.log(cryptoFromDropdown);
 
         const crypto = {
             id: `${Date.now()}`,
@@ -175,7 +177,6 @@ function AddCryptoForm() {
             address: address,
             logo: cryptoFromDropdown.logo,
             icon: cryptoFromDropdown.icon,
-            ref: React.createRef()
         }
 
         const cryptoAdding = await addCrypto(crypto);

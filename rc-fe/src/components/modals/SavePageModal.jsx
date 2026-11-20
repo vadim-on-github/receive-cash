@@ -1,24 +1,31 @@
 import {Button, Modal} from "react-bootstrap";
+import {useSelector} from "react-redux";
 import {NewPageFlds} from "../NewPageFlds";
-import {useTheme} from '../../context';
+import {closeSavePageModal} from '../../state/ui';
+import {saveOpenedDraftPage} from '../../state/pages';
 
-function SavePageModal(props) {
-    const {theme} = useTheme();
+function SavePageModal() {
+    const theme = useSelector((state) => state.theme.theme);
+    const opened = useSelector((state) => state.ui.savePageModalOpened);
+    const saving = useSelector((state) => state.userPages.savingPage);
+    const {newPageTitle: title, newPageSlug: slug, slugBeingSavedAlreadyExists} =
+        useSelector((state) => state.userPages);
+
     const handleFldKeyboardEntry = (e) => {
         const code = (e.keyCode ? e.keyCode : e.which);
         if (code === 13) { //Enter
-            if (props.title.trim() !== '' && props.slug !== '') {
-                props.save()
+            if (title.trim() !== '' && slug !== '') {
+                saveOpenedDraftPage()
             }
         }
     }
 
     return (
-        <Modal show={props.opened}
+        <Modal show={opened}
                dialogClassName={`${theme}-theme save-page-form ` + (
-                   props.saving ? 'creating-page' : ''
+                   saving ? 'creating-page' : ''
                )}
-               onHide={props.close}
+               onHide={closeSavePageModal}
         >
             <Modal.Header closeButton>
                 <Modal.Title>
@@ -27,12 +34,7 @@ function SavePageModal(props) {
             </Modal.Header>
             <Modal.Body className='text-center'>
                 <NewPageFlds
-                    title={props.title}
-                    slug={props.slug}
-                    setTitle={props.setTitle}
-                    setSlug={props.setSlug}
                     handleFldKeyboardEntry={handleFldKeyboardEntry}
-                    slugAlreadyExists={props.slugAlreadyExists}
                     autoFocusOnTitle={true}
                 />
             </Modal.Body>
@@ -40,9 +42,9 @@ function SavePageModal(props) {
                 <Button
                     type='button'
                     variant='success'
-                    disabled={!window.localStorage.getItem('cryptos') || props.title === '' || props.slug === '' || props.saving}
-                    onClick={props.save}
-                    className={props.saving ? 'loading' : ''}
+                    disabled={!window.localStorage.getItem('cryptos') || title === '' || slug === '' || saving}
+                    onClick={saveOpenedDraftPage}
+                    className={saving ? 'loading' : ''}
                 >
                     Save
                 </Button>

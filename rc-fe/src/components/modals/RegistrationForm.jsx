@@ -1,28 +1,56 @@
-import {Alert, Button, Col, Form, Modal, Row} from "react-bootstrap";
+import Modal from "react-bootstrap/Modal";
+import {Alert, Button, Col, Form, Row} from "react-bootstrap";
+import {useSelector} from "react-redux";
 import {AuthButton} from "../AuthButton";
 import {TickIcon} from "../icons/TickIcon";
-import {useTheme, useSession} from '../../context';
+import {
+  authenticateSocialUser,
+  setLoginEmail,
+  setNewUserVerifCode,
+} from '../../state/auth';
+import {openLoginForm} from '../../state/ui';
+import {
+  cancelUserReg,
+  deverifyNewAccount,
+  forgetSocialUserRegistered,
+  saveNewUserPass,
+  sendNewUserEmailVerifCode,
+  setRegistrationEmail,
+  setRegistrationPass,
+  setEmailError,
+  setVerifError,
+  verifyNewUser,
+} from '../../state/registration';
+import {closeRegForm} from '../../state/ui';
 
-function RegistrationForm(props) {
-    const {theme} = useTheme();
-    const {loggedIn} = useSession();
-    const onExitedCallback = () => {
-    }
+function RegistrationForm() {
+    const theme = useSelector((state) => state.theme.theme);
+    const account = useSelector((state) => state.account);
+    const opened = useSelector((state) => state.ui.regFormOpened);
+    const loggedIn = useSelector((state) => state.account.loggedInUser !== '');
+    const {
+      newUserEmail: email, newUserEmailError: emailError, newUserPass: pass,
+      newUserRegistered: registered, newUserVerified: verified,
+      newUserVerifCode: verifCode, newUserVerifError: verifError,
+      newUserPasswordSet: passwordSet, regUserOfferedToLogin: offeredToLogin,
+      socialUserRegistered, registeringUser: registering,
+      authenticatingSocialUserAsync,
+    } = account;
 
     const setEmail = (e) => {
-        props.setEmail(e);
-        props.setEmailError('');
+        setRegistrationEmail(e);
+        setEmailError('');
     }
     const setVerifCode = (e) => {
-        props.setVerifCode(e);
-        props.setVerifError('');
+        setNewUserVerifCode(e);
+        setVerifError('');
     }
 
     const emailKeyboardEntry = (e) => {
         const code = (e.keyCode ? e.keyCode : e.which);
         if (code === 13) { //Enter
-            if (props.email !== '') {
-                props.sendVerifCode()
+            if (email !== '') {
+                sendNewUserEmailVerifCode()
             }
         }
     };
@@ -30,8 +58,8 @@ function RegistrationForm(props) {
     const verifCodeKeyboardEntry = (e) => {
         const code = (e.keyCode ? e.keyCode : e.which);
         if (code === 13) { //Enter
-            if (props.verifCode !== '') {
-                props.verify()
+            if (verifCode !== '') {
+                verifyNewUser()
             }
         }
     };
@@ -39,33 +67,32 @@ function RegistrationForm(props) {
     const passwordKeyboardEntry = (e) => {
         const code = (e.keyCode ? e.keyCode : e.which);
         if (code === 13) { //Enter keycode
-            if (props.pass !== '') {
-                props.savePass()
+            if (pass !== '') {
+                saveNewUserPass()
             }
         }
     };
 
     return (
         <Modal
-            show={props.opened}
+            show={opened}
             dialogClassName={
                 `${theme}-theme reg-form ` +
-                (props.registering ? 'registeringUser' : '') +
-                (props.offeredToLogin ? ' offeredToLogin ' : '') +
-                (props.socialUserRegistered ? ' socialUserRegistered ' : '') +
-                (props.registered && props.verified && props.passwordSet ? ' accountCreated ' : '')
+                (registering ? 'registeringUser' : '') +
+                (offeredToLogin ? ' offeredToLogin ' : '') +
+                (socialUserRegistered ? ' socialUserRegistered ' : '') +
+                (registered && verified && passwordSet ? ' accountCreated ' : '')
             }
-            onHide={props.close}
-            size={loggedIn || props.offeredToLogin || props.socialUserRegistered || (props.registered && props.verified && props.passwordSet) ? 'sm' : 'lg'}
+            onHide={closeRegForm}
+            size={loggedIn || offeredToLogin || socialUserRegistered || (registered && verified && passwordSet) ? 'sm' : 'lg'}
             onExited={() => {
-                onExitedCallback();
-                if (props.verified) {
-                    props.deverify();
+                if (verified) {
+                    deverifyNewAccount();
                 }
-                if (props.offeredToLogin || loggedIn) {
-                    props.cancelReg();
+                if (offeredToLogin || loggedIn) {
+                    cancelUserReg();
                 }
-                props.forgetSocialUserRegistered();
+                forgetSocialUserRegistered();
             }}
         >
             <Modal.Header closeButton>
@@ -75,7 +102,7 @@ function RegistrationForm(props) {
             </Modal.Header>
 
             <Modal.Body>
-                {props.socialUserRegistered || props.passwordSet ? (
+                {socialUserRegistered || passwordSet ? (
                     <Alert
                         className={'mb-0'}
                         variant={'success'}
@@ -84,7 +111,7 @@ function RegistrationForm(props) {
                     </Alert>
                 ) : (
                     <>
-                        {!(props.registered && props.verified && props.passwordSet) && !props.offeredToLogin ?
+                        {!(registered && verified && passwordSet) && !offeredToLogin ?
                             <p className={'mb-4'}>
                                 Would you like to use your email & password as a login method or one of the
                                 third-party identity providers for faster login?
@@ -92,53 +119,53 @@ function RegistrationForm(props) {
                             : ''}
                         <Row className={'method-columns'}>
                             <Col className={'email-pass-method'}>
-                                {!props.registered && !props.verified && !props.passwordSet ? (
+                                {!registered && !verified && !passwordSet ? (
                                     <>
                                         <Form.Control
                                             type='email'
                                             placeholder='Email address'
-                                            disabled={props.registering || props.authenticatingSocialUserAsync !== null}
-                                            value={props.email}
+                                            disabled={registering || authenticatingSocialUserAsync !== null}
+                                            value={email}
                                             onInput={setEmail}
                                             onKeyUp={emailKeyboardEntry}
                                         />
 
-                                        {props.emailError !== '' ? (
+                                        {emailError !== '' ? (
                                             <Form.Text
                                                 className={'text-danger text-start text-input-error d-block'}>
-                                                {props.emailError}
+                                                {emailError}
                                             </Form.Text>
                                         ) : ''}
 
                                         <div className="d-flex mt-3 align-items-center">
                                             <Button
-                                                disabled={props.registering || props.email === ''}
+                                                disabled={registering || email === ''}
                                                 type='button'
                                                 variant={'success'}
-                                                onClick={props.sendVerifCode}
+                                                onClick={sendNewUserEmailVerifCode}
                                             >Send verification code</Button>
                                             <div
-                                                className={"loading-flasher " + (props.registering ? 'visible' : '')}></div>
+                                                className={"loading-flasher " + (registering ? 'visible' : '')}></div>
                                         </div>
                                     </>
                                 ) : ''}
 
-                                {props.registered && !props.verified && !props.passwordSet ? (
+                                {registered && !verified && !passwordSet ? (
                                     <>
                                         <Form.Group className="mb-3" controlId="verifCode">
-                                            <Form.Label>{props.email}</Form.Label>
+                                            <Form.Label>{email}</Form.Label>
                                             <Form.Control
                                                 placeholder='Verification code'
                                                 type='text'
                                                 autoFocus
-                                                disabled={props.registering}
+                                                disabled={registering}
                                                 onInput={setVerifCode}
                                                 onKeyUp={verifCodeKeyboardEntry}
                                             />
-                                            {props.verifError !== '' ? (
+                                            {verifError !== '' ? (
                                                 <Form.Text
                                                     className={'text-danger text-start text-input-error d-block'}>
-                                                    {props.verifError}
+                                                    {verifError}
                                                 </Form.Text>
                                             ) : ''}
                                         </Form.Group>
@@ -146,9 +173,9 @@ function RegistrationForm(props) {
                                             <div>
                                                 <Button
                                                     type='button'
-                                                    disabled={props.registering || props.verifCode === ''}
+                                                    disabled={registering || verifCode === ''}
                                                     variant={'success'}
-                                                    onClick={props.verify}
+                                                    onClick={verifyNewUser}
                                                 >
                                                     Verify the email
                                                 </Button>
@@ -156,22 +183,22 @@ function RegistrationForm(props) {
                                                     type='button'
                                                     className={'ms-3'}
                                                     variant={'outline-secondary'}
-                                                    onClick={props.cancelReg}
+                                                    onClick={cancelUserReg}
                                                 >
                                                     Cancel
                                                 </Button>
                                             </div>
                                             <div
-                                                className={"loading-flasher " + (props.registering ? 'visible' : '')}></div>
+                                                className={"loading-flasher " + (registering ? 'visible' : '')}></div>
                                         </div>
                                     </>
                                 ) : ''}
 
-                                {props.registered && props.verified && !props.passwordSet ? (
+                                {registered && verified && !passwordSet ? (
                                     <>
                                         <Form.Group className="mb-3" controlId="password">
                                             <Form.Label>
-                                                {props.email}
+                                                {email}
                                                 <TickIcon width={12} height={12} color={'green'}
                                                           className={'d-inline-block ms-2'}/>
                                             </Form.Label>
@@ -179,8 +206,8 @@ function RegistrationForm(props) {
                                                 type='password'
                                                 placeholder='Password'
                                                 autoFocus
-                                                disabled={props.registering}
-                                                onInput={props.setPass}
+                                                disabled={registering}
+                                                onInput={setRegistrationPass}
                                                 onKeyUp={passwordKeyboardEntry}
                                             />
                                         </Form.Group>
@@ -190,8 +217,8 @@ function RegistrationForm(props) {
                                                 <Button
                                                     type='button'
                                                     variant={'success'}
-                                                    onClick={props.savePass}
-                                                    disabled={props.pass === ''}
+                                                    onClick={saveNewUserPass}
+                                                    disabled={pass === ''}
                                                 >
                                                     Create account
                                                 </Button>
@@ -199,20 +226,20 @@ function RegistrationForm(props) {
                                                     type='button'
                                                     className={'ms-3'}
                                                     variant={'outline-secondary'}
-                                                    onClick={props.cancelReg}
+                                                    onClick={cancelUserReg}
                                                 >
                                                     Cancel
                                                 </Button>
                                             </div>
                                             <div
-                                                className={"loading-flasher " + (props.registering ? 'visible' : '')}></div>
+                                                className={"loading-flasher " + (registering ? 'visible' : '')}></div>
                                         </div>
                                     </>
                                 ) : ''}
 
-                                {props.offeredToLogin ? (
+                                {offeredToLogin ? (
                                     <p className={'mb-0'}>
-                                        {props.email} is already registered & verified. Would you like to
+                                        {email} is already registered & verified. Would you like to
                                         log in with it?
                                     </p>
                                 ) : (
@@ -222,7 +249,7 @@ function RegistrationForm(props) {
                                     </Form.Text>
                                 )}
                             </Col>
-                            {!props.passwordSet ?
+                            {!passwordSet ?
                                 <Col className={'account-provider-method'}>
                                     <div className='d-flex justify-content-center gap-3 '>
                                         {['Google', 'Facebook', 'Twitter', 'GitHub'].map(provider => {
@@ -231,9 +258,9 @@ function RegistrationForm(props) {
                                                     provider={provider}
                                                     key={provider}
                                                     type={'register'}
-                                                    disabled={props.registering || props.registered}
-                                                    authenticateSocialUser={props.authenticateSocialUser}
-                                                    authenticatingSocialUserAsync={props.authenticatingSocialUserAsync}
+                                                    disabled={registering || registered}
+                                                    authenticateSocialUser={authenticateSocialUser}
+                                                    authenticatingSocialUserAsync={authenticatingSocialUserAsync}
                                                 />
                                             )
                                         })}
@@ -244,34 +271,34 @@ function RegistrationForm(props) {
                     </>
                 )}
             </Modal.Body>
-            {(props.registered && props.verified && props.passwordSet && !props.offeredToLogin) || props.socialUserRegistered ? (
+            {(registered && verified && passwordSet && !offeredToLogin) || socialUserRegistered ? (
                 <Modal.Footer className={'justify-content-center'}>
                     <Button
                         type='button'
                         variant={'primary'}
-                        onClick={props.close}
+                        onClick={closeRegForm}
                         autoFocus
                     >Cool!</Button>
                 </Modal.Footer>
-            ) : props.offeredToLogin ? (
+            ) : offeredToLogin ? (
                 <Modal.Footer className={'justify-content-center'}>
                     <Button
                         type='button'
                         variant={'success'}
                         autoFocus
                         onClick={() => {
-                            props.close();
-                            props.setLoginEmail(props.email);
-                            props.openLoginForm();
+                            closeRegForm();
+                            setLoginEmail(email);
+                            openLoginForm();
                         }}
                     >Yes, log in</Button>
                     <Button
                         type='button'
                         className={'ms-3'}
                         variant={'outline-secondary'}
-                        onClick={props.cancelReg}
+                        onClick={cancelUserReg}
                     >No</Button>
-                    <div className={"loading-flasher " + (props.registering ? 'visible' : '')}></div>
+                    <div className={"loading-flasher " + (registering ? 'visible' : '')}></div>
                 </Modal.Footer>
             ) : ''}
         </Modal>

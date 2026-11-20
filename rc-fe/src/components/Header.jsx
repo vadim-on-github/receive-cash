@@ -1,14 +1,30 @@
 import {Button, ButtonGroup, Container, Navbar} from "react-bootstrap";
+import {NavLink, useNavigate, useParams} from "react-router-dom";
+import {useSelector} from "react-redux";
 import {MainMenu} from "./MainMenu";
 import {LightSwitch} from "./LightSwitch";
 import {FloppyIcon} from "./icons/FloppyIcon";
-import {NavLink} from "react-router-dom";
-import {useTheme, useSession, usePage} from '../context';
+import {setTheme} from '../state/theme';
+import {
+  openRegForm,
+  openSavePageModal,
+  setSavePageIntent,
+} from '../state/ui';
 
 function Header() {
-  const {theme, setTheme} = useTheme();
-  const {loggedIn, openLoginForm, openRegForm, logOut, openChangePasswordModal, openChangeEmailModal, openDeleteAccountModal} = useSession();
-  const {body, pageSlug, userPageTitle, cryptosLoading, userPagesLoading, loggedInUserIsOwner, navigate, setSavePageIntent, openSavePageModal} = usePage();
+  const theme = useSelector((state) => state.theme.theme);
+  const loggedInUser = useSelector((state) => state.account.loggedInUser);
+  const body = useSelector((state) => state.route.body);
+  const userPageTitle = useSelector((state) => state.page.userPageTitle);
+  const cryptosOwner = useSelector((state) => state.page.cryptosOwner);
+  const cryptosLoading = useSelector((state) => state.page.cryptosLoading);
+  const pageCryptos = useSelector((state) => state.page.cryptos); // re-render trigger: page.cryptos mirrors the localStorage draft
+  const userPagesLoading = useSelector((state) => state.userPages.userPagesLoading);
+  const {pageSlug} = useParams();
+  const navigate = useNavigate();
+
+  const loggedIn = loggedInUser !== '';
+  const loggedInUserIsOwner = cryptosOwner !== '' && loggedInUser !== '' && cryptosOwner === loggedInUser;
 
   const prettifyBreadcrumbs = (crumbs) => {
     const slash = <span className='text-muted'> / </span>
@@ -16,7 +32,7 @@ function Header() {
       return <span key={i}>{part} {i < splitTitle.length - 1 ? slash : ''}</span>
     })
   }
-  const localCryptos = window.localStorage.getItem('cryptos');
+  const localCryptos = pageCryptos.length ? window.localStorage.getItem('cryptos') : null;
 
   let pageTitle;
 

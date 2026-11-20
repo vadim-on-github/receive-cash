@@ -1,16 +1,32 @@
 import {Alert, Button, Form, Modal} from "react-bootstrap";
 import {useState} from "react";
-import {useTheme} from '../../context';
+import {useSelector} from "react-redux";
+import {
+  clearChangeEmailCurrEmailError,
+  clearChangeEmailError,
+  clearChangeEmailNewEmailError,
+  clearChangeEmailPasswordError,
+  forgetEmailWasChanged,
+  saveNewEmail,
+} from '../../state/accountSecurity';
+import {closeChangeEmailModal} from '../../state/ui';
 
-export function ChangeEmailModal(props) {
-    const {theme} = useTheme();
+export function ChangeEmailModal() {
+    const theme = useSelector((state) => state.theme.theme);
+    const shown = useSelector((state) => state.ui.changeEmailModalShown);
+    const {
+      changingEmail, emailChanged, changeEmailError: error,
+      changeEmailCurrEmailError: currEmailError,
+      changeEmailNewEmailError: newEmailError,
+      changeEmailPasswordError: passwordError,
+    } = useSelector((state) => state.account);
     const [currentEmail, setCurrentEmail] = useState('');
     const [newEmail, setNewEmail] = useState('');
     const [newEmailRepeated, setNewEmailRepeated] = useState('');
     const [newEmailRepeatedError, setNewEmailRepeatedError] = useState('');
     const [password, setPassword] = useState('');
 
-    const saveNewEmail = () => {
+    const saveNewEmailFlds = () => {
         //check if new emails match
         if (newEmail !== newEmailRepeated) {
             setNewEmailRepeatedError('Emails do not match')
@@ -18,7 +34,7 @@ export function ChangeEmailModal(props) {
         }
 
         //save the email
-        props.saveNewEmail(currentEmail, newEmail, password);
+        saveNewEmail(currentEmail, newEmail, password);
     }
 
     const resetFlds = () => {
@@ -34,7 +50,7 @@ export function ChangeEmailModal(props) {
 
         if (code === 13) { //Enter keycode
             if (formIsFilled()) {
-                saveNewEmail()
+                saveNewEmailFlds()
             }
         }
     }
@@ -45,23 +61,23 @@ export function ChangeEmailModal(props) {
             newEmail === '' ||
             newEmailRepeated === '' ||
             password === '' ||
-            props.changingEmail
+            changingEmail
         )
     }
 
     return (
         <Modal
             dialogClassName={`change-email-modal ${theme}-theme`}
-            show={props.shown}
+            show={shown}
             onHide={() => {
-                if (!props.changingEmail) {
+                if (!changingEmail) {
                     resetFlds();
-                    props.forgetEmailWasChanged();
-                    props.clearError();
-                    props.clearCurrEmailError();
-                    props.clearNewEmailError();
-                    props.clearPasswordError();
-                    props.close()
+                    forgetEmailWasChanged();
+                    clearChangeEmailError();
+                    clearChangeEmailCurrEmailError();
+                    clearChangeEmailNewEmailError();
+                    clearChangeEmailPasswordError();
+                    closeChangeEmailModal()
                 }
             }}
             size={'sm'}
@@ -70,20 +86,20 @@ export function ChangeEmailModal(props) {
                 <Modal.Title>Change email</Modal.Title>
             </Modal.Header>
             <Modal.Body>
-                {!props.emailChanged ? (
+                {!emailChanged ? (
                     <>
                         <Form.Control
                             placeholder={'Current email'}
                             onInput={(e) => {
-                                props.clearCurrEmailError();
+                                clearChangeEmailCurrEmailError();
                                 setCurrentEmail(e.currentTarget.value)
                             }}
                             onKeyUp={enterKeyHandler}
                             autoFocus
                         />
-                        {props.currEmailError !== '' ? (
+                        {currEmailError !== '' ? (
                             <Form.Text className={`d-block text-danger text-start text-input-error`}>
-                                {props.currEmailError}
+                                {currEmailError}
                             </Form.Text>
                         ) : ''}
 
@@ -91,15 +107,15 @@ export function ChangeEmailModal(props) {
                             className={'mt-3'}
                             placeholder={'New email'}
                             onInput={(e) => {
-                                props.clearNewEmailError();
+                                clearChangeEmailNewEmailError();
                                 setNewEmail(e.currentTarget.value)
                                 setNewEmailRepeatedError('')
                             }}
                             onKeyUp={enterKeyHandler}
                         />
-                        {props.newEmailError !== '' ? (
+                        {newEmailError !== '' ? (
                             <Form.Text className={`d-block text-danger text-start text-input-error`}>
-                                {props.newEmailError}
+                                {newEmailError}
                             </Form.Text>
                         ) : ''}
 
@@ -107,7 +123,7 @@ export function ChangeEmailModal(props) {
                             className={'mt-3'}
                             placeholder={'New email repeated'}
                             onInput={(e) => {
-                                props.clearNewEmailError();
+                                clearChangeEmailNewEmailError();
                                 setNewEmailRepeated(e.currentTarget.value)
                                 setNewEmailRepeatedError('')
                             }}
@@ -124,41 +140,41 @@ export function ChangeEmailModal(props) {
                             placeholder={'Password'}
                             type={'password'}
                             onInput={(e) => {
-                                props.clearPasswordError();
+                                clearChangeEmailPasswordError();
                                 setPassword(e.currentTarget.value)
                             }}
                             onKeyUp={enterKeyHandler}
                         />
-                        {props.passwordError ? (
+                        {passwordError ? (
                             <Form.Text className={`d-block text-danger text-start text-input-error`}>
-                                {props.passwordError}
+                                {passwordError}
                             </Form.Text>
                         ) : ''}
                     </>
                 ) : ''}
 
-                {props.error !== '' ? (
-                    <Alert variant={"danger"} className={'mb-0 mt-4'}>{props.changeEmailError}</Alert>
+                {error !== '' ? (
+                    <Alert variant={"danger"} className={'mb-0 mt-4'}>{error}</Alert>
                 ) : ''}
-                {props.emailChanged ? (
+                {emailChanged ? (
                     <Alert variant={"success"} className={'mb-0'}>Your email has been changed</Alert>
                 ) : ''}
             </Modal.Body>
             <Modal.Footer className={'justify-content-center'}>
-                {props.emailChanged ? (
+                {emailChanged ? (
                     <Button variant="primary" autoFocus onClick={() => {
                         resetFlds();
-                        props.forgetEmailWasChanged();
-                        props.close()
+                        forgetEmailWasChanged();
+                        closeChangeEmailModal()
                     }}>
                         Great!
                     </Button>
                 ) : (
                     <Button
                         variant="success"
-                        onClick={saveNewEmail}
+                        onClick={saveNewEmailFlds}
                         disabled={!formIsFilled()}
-                        className={props.changingEmail ? 'loading' : ''}
+                        className={changingEmail ? 'loading' : ''}
                     >
                         Change
                     </Button>

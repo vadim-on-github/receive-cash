@@ -1,9 +1,18 @@
 import {Alert, Button, Form, Modal} from "react-bootstrap";
 import {useEffect, useRef, useState} from "react";
-import {useTheme} from '../../context';
+import {useSelector} from "react-redux";
+import {
+  clearChangePasswordError,
+  forgetPasswordWasChanged,
+  saveNewPassword,
+} from '../../state/accountSecurity';
+import {closeChangePasswordModal} from '../../state/ui';
 
-export function ChangePasswordModal(props) {
-    const {theme} = useTheme();
+export function ChangePasswordModal() {
+    const theme = useSelector((state) => state.theme.theme);
+    const shown = useSelector((state) => state.ui.changePasswordModalShown);
+    const {passwordChanged: changed, changePasswordError: error, passwordChanging: changing} =
+        useSelector((state) => state.account);
     const okBtnRef = useRef(null);
     const [currentPassword, setCurrentPassword] = useState('');
     const [newPassword, setNewPassword] = useState('');
@@ -11,7 +20,7 @@ export function ChangePasswordModal(props) {
     const [newPasswordRepeatedError, setNewPasswordRepeatedError] = useState('');
 
     useEffect(() => {
-        if (props.changed) {
+        if (changed) {
             okBtnRef.current.focus();
         }
     });
@@ -26,7 +35,7 @@ export function ChangePasswordModal(props) {
         }
 
         //save the password
-        props.save(currentPassword, newPassword);
+        saveNewPassword(currentPassword, newPassword);
     }
 
     const resetFlds = () => {
@@ -56,13 +65,13 @@ export function ChangePasswordModal(props) {
     return (
         <Modal
             dialogClassName={`${theme}-theme`}
-            show={props.shown}
+            show={shown}
             onHide={() => {
                 resetFlds();
-                props.forgetPasswordWasChanged();
-                props.clearError();
+                forgetPasswordWasChanged();
+                clearChangePasswordError();
                 setNewPasswordRepeatedError('');
-                props.close()
+                closeChangePasswordModal()
             }}
             size={'sm'}
         >
@@ -70,22 +79,22 @@ export function ChangePasswordModal(props) {
                 <Modal.Title>Change password</Modal.Title>
             </Modal.Header>
             <Modal.Body>
-                {!props.changed ? (
+                {!changed ? (
                     <>
                         <Form.Control
                             type="password"
                             placeholder={'Current password'}
                             autoFocus
                             onInput={(e) => {
-                                props.clearError();
+                                clearChangePasswordError();
                                 setCurrentPassword(e.currentTarget.value)
                             }}
                             onKeyUp={fldKeyboardEntry}
                         />
-                        {props.error === 'Current password incorrect' ? (
+                        {error === 'Current password incorrect' ? (
                             <>
                                 <Form.Text className={`d-block text-danger text-start text-input-error`}>
-                                    {props.error}
+                                    {error}
                                 </Form.Text>
                             </>
                         ) : ''}
@@ -120,24 +129,24 @@ export function ChangePasswordModal(props) {
                     </>
                 ) : ''}
 
-                {props.error !== '' && props.error !== 'Current password incorrect' ? (
-                    <Alert variant={"danger"} className={'mb-0 mt-4'}>{props.error}</Alert>
+                {error !== '' && error !== 'Current password incorrect' ? (
+                    <Alert variant={"danger"} className={'mb-0 mt-4'}>{error}</Alert>
                 ) : ''}
-                {props.changed ? (
+                {changed ? (
                     <Alert variant={"success"} className={'mb-0'}>Your password has been changed</Alert>
                 ) : ''}
             </Modal.Body>
             <Modal.Footer className={'justify-content-center'}>
-                {props.changed ? (
+                {changed ? (
                     <Button
                         variant="primary"
                         autoFocus
                         ref={okBtnRef}
                         onClick={() => {
                             resetFlds();
-                            props.forgetPasswordWasChanged();
-                            props.clearError();
-                            props.close()
+                            forgetPasswordWasChanged();
+                            clearChangePasswordError();
+                            closeChangePasswordModal()
                         }}
                     >
                         Okay
@@ -146,8 +155,8 @@ export function ChangePasswordModal(props) {
                     <>
                         <Button
                             variant="success"
-                            className={props.changing ? 'loading' : ''}
-                            disabled={!formIsFilled() || props.changing}
+                            className={changing ? 'loading' : ''}
+                            disabled={!formIsFilled() || changing}
                             onClick={save}
                         >
                             Change

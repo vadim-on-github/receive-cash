@@ -1,14 +1,19 @@
 import {Form, InputGroup} from "react-bootstrap";
+import {useSelector} from "react-redux";
+import {setNewPageTitle, setNewPageSlug} from '../state/pages';
 
-export function NewPageFlds(props) {
+export function NewPageFlds({handleFldKeyboardEntry, autoFocusOnTitle}) {
+    const {newPageTitle: title, newPageSlug: slug, slugBeingSavedAlreadyExists} =
+        useSelector((state) => state.userPages);
+
     return <>
         <Form.Control
             type="text"
             placeholder={"Page Title"}
-            onInput={props.setTitle}
-            value={props.title}
-            onKeyUp={props.handleFldKeyboardEntry}
-            autoFocus={props.autoFocusOnTitle}
+            onInput={setNewPageTitle}
+            value={title}
+            onKeyUp={handleFldKeyboardEntry}
+            autoFocus={autoFocusOnTitle}
         />
         <InputGroup className="mt-3">
             <InputGroup.Text id="url_addon">
@@ -16,14 +21,14 @@ export function NewPageFlds(props) {
             </InputGroup.Text>
             <Form.Control
                 placeholder="page-name"
-                onInput={props.setSlug}
+                onInput={setNewPageSlug}
                 aria-describedby="url_addon"
-                value={props.slug}
-                onKeyUp={props.handleFldKeyboardEntry}
+                value={slug}
+                onKeyUp={handleFldKeyboardEntry}
             />
         </InputGroup>
         <Form.Text
-            className={`${props.slugAlreadyExists ? 'd-block' : 'hidden'} text-danger text-start text-input-error`}>
+            className={`${slugBeingSavedAlreadyExists ? 'd-block' : 'hidden'} text-danger text-start text-input-error`}>
             Page with this link already exists
         </Form.Text>
     </>;

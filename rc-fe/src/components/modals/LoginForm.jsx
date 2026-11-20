@@ -1,37 +1,49 @@
 import Modal from "react-bootstrap/Modal";
 import {Button, Col, Form, Row} from "react-bootstrap";
+import {useSelector} from "react-redux";
 import {AuthButton} from "../AuthButton";
-import {useTheme, useSession} from '../../context';
+import {
+  authenticateSocialUser,
+  loginWithEmailPass,
+  setLoginEmail,
+  setLoginEmailError,
+  setLoginPass,
+  setLoginPassError,
+} from '../../state/auth';
+import {closeLoginForm, showResetPasswordModal} from '../../state/ui';
 
-function LoginForm(props) {
-    const {theme} = useTheme();
-    const {loggedIn} = useSession();
-    const setLoginEmail = (e) => {
-        props.setLoginEmail(e.currentTarget.value.trim());
-        props.setLoginEmailError('');
+function LoginForm() {
+    const theme = useSelector((state) => state.theme.theme);
+    const opened = useSelector((state) => state.ui.loginFormOpened);
+    const {
+      loginEmail, loginPass, loginEmailError, loginPassError, loggingInAsync,
+      authenticatingSocialUserAsync,
+    } = useSelector((state) => state.account);
+    const loggedIn = useSelector((state) => state.account.loggedInUser !== '');
+
+    const handleLoginEmailInput = (e) => {
+        setLoginEmail(e.currentTarget.value.trim());
+        setLoginEmailError('');
     }
-    const setLoginPass = (e) => {
-        props.setLoginPass(e.currentTarget.value);
-        props.setLoginPassError('');
-    }
-    const setNewUserVerifCode = (e) => {
-        props.setNewUserVerifCode(e.currentTarget.value.trim());
+    const handleLoginPassInput = (e) => {
+        setLoginPass(e.currentTarget.value);
+        setLoginPassError('');
     }
     const enterKeyHandler = (e) => {
-        if (!(props.loginEmail === '' || props.loginPass === '')) {
+        if (!(loginEmail === '' || loginPass === '')) {
             const code = (e.keyCode ? e.keyCode : e.which);
             if (code === 13) { //Enter keycode
-                props.loginWithEmailPass()
+                loginWithEmailPass()
             }
         }
     };
 
     return (
-        <Modal show={props.opened && !loggedIn}
+        <Modal show={opened && !loggedIn}
                dialogClassName={`${theme}-theme login-form ` + (
-                   props.loggingInAsync ? 'loggingInAsync' : ''
+                   loggingInAsync ? 'loggingInAsync' : ''
                )}
-               onHide={props.close}>
+               onHide={closeLoginForm}>
             <Modal.Header closeButton>
                 <Modal.Title>Log in with</Modal.Title>
             </Modal.Header>
@@ -45,37 +57,37 @@ function LoginForm(props) {
                         <Form.Control
                             type='email'
                             placeholder='Email'
-                            defaultValue={props.loginEmail}
-                            onInput={setLoginEmail}
+                            defaultValue={loginEmail}
+                            onInput={handleLoginEmailInput}
                             onKeyUp={enterKeyHandler}
                         />
                         <Form.Text className={'text-danger text-input-error d-block'}>
-                            {props.loginEmailError}
+                            {loginEmailError}
                         </Form.Text>
                         <Form.Control
                             type='password'
                             placeholder='Password'
                             className={'mt-3'}
-                            onInput={setLoginPass}
+                            onInput={handleLoginPassInput}
                             onKeyUp={enterKeyHandler}
-                            autoFocus={props.loginEmail !== ''}
+                            autoFocus={loginEmail !== ''}
                         />
                         <Form.Text className={'text-danger text-input-error d-block'}>
-                            {props.loginPassError}
+                            {loginPassError}
                         </Form.Text>
                         <div className={'mt-3 d-flex'}>
                             <Button
                                 type='submit'
                                 variant='success'
-                                onClick={props.loginWithEmailPass}
+                                onClick={loginWithEmailPass}
                                 disabled={
-                                    props.loginEmail === '' ||
-                                    props.loginPass === '' ||
-                                    props.loggingInAsync
+                                    loginEmail === '' ||
+                                    loginPass === '' ||
+                                    loggingInAsync
                                 }
                                 className={
                                     'me-3 ' +
-                                    (props.loggingInAsync ? 'loading' : '')
+                                    (loggingInAsync ? 'loading' : '')
                                 }
                             >
                                 Enter
@@ -83,7 +95,7 @@ function LoginForm(props) {
                             <Button
                                 type={'button'}
                                 variant={'outline-secondary'}
-                                onClick={props.showResetPasswordModal}
+                                onClick={showResetPasswordModal}
                             >
                                 Recover
                             </Button>
@@ -97,8 +109,8 @@ function LoginForm(props) {
                                         key={provider}
                                         provider={provider}
                                         type={'login'}
-                                        authenticateSocialUser={props.authenticateSocialUser}
-                                        authenticatingSocialUserAsync={props.authenticatingSocialUserAsync}
+                                        authenticateSocialUser={authenticateSocialUser}
+                                        authenticatingSocialUserAsync={authenticatingSocialUserAsync}
                                     />
                                 )
                             })}

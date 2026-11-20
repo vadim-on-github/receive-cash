@@ -1,11 +1,15 @@
-import React, {useEffect} from 'react';
+import React from 'react';
 import {useSortable} from '@dnd-kit/sortable';
 import {CSS} from '@dnd-kit/utilities';
+import {useNavigate, useParams} from "react-router-dom";
+import {useSelector} from "react-redux";
 import Crypto from "./Crypto";
-import {usePage} from '../context';
 
 export default function SortableCrypto(props) {
-    const {sortingAllowed, pageSlug, navigate} = usePage();
+    const {pageSlug, cryptoSymbol} = useParams();
+    const navigate = useNavigate();
+    const savingCryptos = useSelector((state) => state.page.savingCryptos);
+    const sortingAllowed = !cryptoSymbol && !savingCryptos;
     const {
         attributes,
         listeners,

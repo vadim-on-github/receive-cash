@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {
     closestCenter,
     DndContext,
@@ -10,17 +10,24 @@ import {
     useSensors,
 } from '@dnd-kit/core';
 import {arrayMove, rectSortingStrategy, SortableContext, sortableKeyboardCoordinates} from '@dnd-kit/sortable';
+import {Alert, Col, Container} from "react-bootstrap";
+import {useParams} from "react-router-dom";
+import {useSelector} from "react-redux";
 import Crypto from './Crypto';
-import * as PropTypes from "prop-types";
-import {LocalSortableCryptos} from "./LocalSortableCryptos";
-import {CloudSortableCryptos} from "./CloudSortableCryptos";
-import {Alert, Container} from "react-bootstrap";
-import {usePage} from '../context';
+import SortableCrypto from './SortableCrypto';
+import {LOGGING} from '../state/store';
+import {loadLocalCryptos, saveCryptos} from '../state/cryptos';
+import {allowPageDataListening, disallowPageDataListening} from '../state/cryptos';
 
 export default function SortableCryptos() {
-    const {
-        cryptos, sortingAllowed, logging, saveCryptos, pageSlug,
-    } = usePage();
+    // the draft page reads its cryptos from localStorage, every other page
+    // listens to Firestore live updates
+    const {pageSlug} = useParams();
+    const isDraft = pageSlug === 'draft';
+    const cryptos = useSelector((state) => state.page.cryptos);
+    const savingCryptos = useSelector((state) => state.page.savingCryptos);
+    const requestedCrypto = useSelector((state) => state.route.requestedCrypto);
+    const sortingAllowed = !requestedCrypto && !savingCryptos;
     const [activeCrypto, setActiveCrypto] = useState(null);
     const sensors = useSensors(
         useSensor(MouseSensor, {
@@ -46,6 +53,22 @@ export default function SortableCryptos() {
         })
     );
 
+    useEffect(() => {
+        if (isDraft) {
+            if (LOGGING) console.log('mounting local sortable cryptos');
+            loadLocalCryptos();
+            return () => {
+                if (LOGGING) console.log('unmounting local sortable cryptos');
+            };
+        }
+        if (LOGGING) console.log('mounting cloud sortable cryptos');
+        allowPageDataListening();
+        return () => {
+            if (LOGGING) console.log('unmounting cloud sortable cryptos');
+            disallowPageDataListening();
+        };
+    }, [isDraft]);
+
     return (
         <DndContext
             sensors={sensors}
@@ -65,16 +88,19 @@ export default function SortableCryptos() {
                         around, then press M again to stop moving it and save the new order
                     </Alert>
                 </Container>
-                {pageSlug === 'draft' ? (
-                    <LocalSortableCryptos
-                        draggedCrypto={activeCrypto}
-                    />
-                ) : (
-                    <CloudSortableCryptos
-                        draggedCrypto={activeCrypto}
-                    />
-                )}
-
+                {cryptos.map((crypto) => (
+                    <Col xxxxs={6} md={4} lg={3} key={crypto.id}>
+                        <SortableCrypto
+                            id={crypto.id}
+                            address={crypto.address}
+                            icon={crypto.icon}
+                            logo={crypto.logo}
+                            name={crypto.name}
+                            symbol={crypto.symbol}
+                            draggedCrypto={activeCrypto}
+                        />
+                    </Col>
+                ))}
             </SortableContext>
             <DragOverlay style={{boxSizing: "content-box", padding: 0}}>
                 {activeCrypto !== null ? <Crypto
@@ -90,18 +116,18 @@ export default function SortableCryptos() {
     );
 
     async function handleDragStart(event) {
-        if (logging) console.log(sortingAllowed)
+        if (LOGGING) console.log(sortingAllowed);
         if (!sortingAllowed) {
-            return
+            return;
         }
         const {active} = event;
-        await setActiveCrypto(cryptos.filter(c => c.id === active.id)[0])
+        await setActiveCrypto(cryptos.filter(c => c.id === active.id)[0]);
     }
 
     async function handleDragEnd(event) {
-        if (logging) console.log(sortingAllowed)
+        if (LOGGING) console.log(sortingAllowed);
         if (!sortingAllowed) {
-            return
+            return;
         }
         const {active, over} = event;
         if (active.id !== over.id) {
@@ -109,7 +135,7 @@ export default function SortableCryptos() {
                 const oldIndex = oldCryptos.map(e => e.id).indexOf(active.id);
                 const newIndex = oldCryptos.map(e => e.id).indexOf(over.id);
                 return arrayMove(oldCryptos, oldIndex, newIndex);
-            }
+            };
             saveCryptos(newCryptos(cryptos));
         }
 

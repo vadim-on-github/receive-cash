@@ -1,9 +1,9 @@
 import {Card, Col, Container, ListGroup, Row} from "react-bootstrap";
 import React from "react";
-import {useTheme} from '../context';
+import {useSelector} from "react-redux";
 
 export function About() {
-  const {theme} = useTheme();
+  const theme = useSelector((state) => state.theme.theme);
   return (
     <Container>
       <Row>

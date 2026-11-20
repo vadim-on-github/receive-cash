@@ -1,12 +1,12 @@
 import Modal from "react-bootstrap/Modal";
 import {Button, Col, Row} from "react-bootstrap";
 import {useState} from "react";
+import {useSelector} from "react-redux";
 import ShareButton from "../ShareButton";
 import {CopyToClipboard} from 'react-copy-to-clipboard';
-import {useTheme} from '../../context';
 
 function UserPageSharingModal(props) {
-    const {theme} = useTheme();
+    const theme = useSelector((state) => state.theme.theme);
     const [linkCopied, setLinkCopied] = useState(false);
 
     return (

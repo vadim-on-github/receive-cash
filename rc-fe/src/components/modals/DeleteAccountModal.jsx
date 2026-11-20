@@ -1,11 +1,15 @@
 import {Alert, Button, Form, Modal} from "react-bootstrap";
 import axios from "axios";
 import {useState} from "react";
-import {useTheme, useSession} from '../../context';
+import {useSelector} from "react-redux";
+import {deleteAccount} from '../../state/auth';
+import {closeDeleteAccountModal, confirmModal} from '../../state/ui';
 
-export function DeleteAccountModal(props) {
-    const {theme} = useTheme();
-    const {loggedInUser, loginProvider} = useSession();
+export function DeleteAccountModal() {
+    const theme = useSelector((state) => state.theme.theme);
+    const shown = useSelector((state) => state.ui.deleteAccountModalShown);
+    const {loggedInUser, loginProvider, deletingAccount, accountDeleted: deleted} =
+        useSelector((state) => state.account);
     const [password, setPassword] = useState('');
     const [passwordError, setPasswordError] = useState('');
     const [confirmingPassword, setConfirmingPassword] = useState(false);
@@ -34,15 +38,15 @@ export function DeleteAccountModal(props) {
     }
 
     const formIsValid = () => {
-        return !props.deletingAccount & (loginProvider === 'email and password' ? password !== '' : true);
+        return !deletingAccount & (loginProvider === 'email and password' ? password !== '' : true);
     }
 
     const deleteEmailPassAccount = () => {
         confirmPassword().then(passwordCorrect => {
             if (passwordCorrect) {
-                props.confirmModal(
+                confirmModal(
                     "Are you sure you want to delete your account?",
-                    () => props.deleteAccount(password)
+                    () => deleteAccount(password)
                 )
             } else {
                 setPasswordError('wrong password')
@@ -51,9 +55,9 @@ export function DeleteAccountModal(props) {
     }
 
     const deleteSocialAccount = () => {
-        props.confirmModal(
+        confirmModal(
             "Are you sure you want to delete your account?",
-            () => props.deleteAccount()
+            () => deleteAccount()
         )
     }
 
@@ -68,10 +72,10 @@ export function DeleteAccountModal(props) {
 
     return (
         <Modal dialogClassName={`${theme}-theme delete-account-form`}
-               show={props.shown}
+               show={shown}
                onHide={() => {
                    setPassword('')
-                   props.close()
+                   closeDeleteAccountModal()
                }}
                size={'sm'}
         >
@@ -79,7 +83,7 @@ export function DeleteAccountModal(props) {
                 <Modal.Title>Account deletion</Modal.Title>
             </Modal.Header>
             <Modal.Body>
-                {props.deleted ? (
+                {deleted ? (
                     <Alert variant={"success"} className={'mb-0'}>
                         Account deleted
                     </Alert>
@@ -114,10 +118,10 @@ export function DeleteAccountModal(props) {
                 )}
             </Modal.Body>
             <Modal.Footer className={'justify-content-center'}>
-                {props.deleted ? (
+                {deleted ? (
                     <Button
                         variant="primary"
-                        onClick={props.close}
+                        onClick={closeDeleteAccountModal}
                         autoFocus
                     >
                         Alright
@@ -125,7 +129,7 @@ export function DeleteAccountModal(props) {
                 ) : (
                     <>
                         <div className={
-                            "loading-flasher " + (props.deletingAccount || confirmingPassword ? 'visible' : '')
+                            "loading-flasher " + (deletingAccount || confirmingPassword ? 'visible' : '')
                         }/>
                         <Button
                             variant="success"

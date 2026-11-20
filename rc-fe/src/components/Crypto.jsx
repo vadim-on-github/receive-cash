@@ -1,16 +1,23 @@
 import {Button, Card, Form, Modal} from "react-bootstrap";
 import {QRCodeSVG} from 'qrcode.react';
+import {useNavigate, useParams} from "react-router-dom";
+import {useSelector} from "react-redux";
 import {DeleteIcon} from "./icons/DeleteIcon";
 import ShareButton from "./ShareButton";
 import {CopyToClipboard} from "react-copy-to-clipboard";
 import {TickIcon} from "./icons/TickIcon";
 import {CopyIcon} from "./icons/CopyIcon";
 import {useEffect, useRef, useState} from "react";
-import {useTheme, usePage} from '../context';
+import {updateCrypto, deleteCrypto} from '../state/cryptos';
 
 function Crypto(props) {
-    const {theme} = useTheme();
-    const {pageSlug, requestedCrypto, navigate, updateCrypto, deleteCrypto, cryptoBeingAddedAsync, loggedInUserIsOwner} = usePage();
+    const {pageSlug, cryptoSymbol: requestedCrypto} = useParams();
+    const navigate = useNavigate();
+    const theme = useSelector((state) => state.theme.theme);
+    const cryptosOwner = useSelector((state) => state.page.cryptosOwner);
+    const loggedInUser = useSelector((state) => state.account.loggedInUser);
+    const cryptoBeingAddedAsync = useSelector((state) => state.page.cryptoBeingAddedAsync);
+    const loggedInUserIsOwner = cryptosOwner !== '' && loggedInUser !== '' && cryptosOwner === loggedInUser;
     const updating = cryptoBeingAddedAsync === props.id;
 
     //the address lives in a ref as well, so that the debounced save always reads the latest value

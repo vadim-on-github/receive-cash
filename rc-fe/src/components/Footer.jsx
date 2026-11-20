@@ -1,11 +1,11 @@
 import React, {useState} from "react";
 import {Nav, Navbar} from "react-bootstrap";
-import {NavLink} from "react-router-dom";
-import {useTheme, usePage} from '../context';
+import {NavLink, useNavigate} from "react-router-dom";
+import {useSelector} from "react-redux";
 
 export function Footer() {
-  const {theme} = useTheme();
-  const {navigate} = usePage();
+  const theme = useSelector((state) => state.theme.theme);
+  const navigate = useNavigate();
   const [emailShown, setEmailShown] = useState(false);
   return <footer className={`footer mt-auto`}>
     <Navbar bg={theme} variant={theme} data-bs-theme={theme}>

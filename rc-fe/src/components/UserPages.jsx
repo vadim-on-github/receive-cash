@@ -5,8 +5,16 @@ import {db} from '../firebase-config';
 import {deleteDoc, doc, setDoc, updateDoc} from 'firebase/firestore';
 import {NewUserPageForm} from "./NewUserPageForm";
 import BrowserTabTitle from "./BrowserTabTitle";
-import {useEffect, useRef, useState} from "react";
-import {useTheme, usePage} from '../context';
+import {useEffect, useState} from "react";
+import {useSelector} from "react-redux";
+import {store, userPagesActions} from '../state/store';
+import {
+  getUserPages,
+  newUserPageSlugIsValid,
+} from '../state/pages';
+import {emptyCryptos } from '../state/pages';
+
+const {dispatch} = store;
 
 UserPage.propTypes = {
     bg: PropTypes.any,
@@ -18,26 +26,23 @@ UserPage.propTypes = {
     updateTime: PropTypes.string
 };
 
-function UserPages(props) {
-    const {theme} = useTheme();
-    const {navigate} = usePage();
+function UserPages() {
+    const theme = useSelector((state) => state.theme.theme);
+    const userPages = useSelector((state) => state.userPages.userPages);
+    const userPageBeingDeleted = useSelector((state) => state.userPages.userPageBeingDeleted);
     const [pageLinkError, setPageLinkError] = useState({
         slug: '',
         text: ''
     });
     const [pageIdBeingSaved, setPageIdBeingSaved] = useState(null);
 
-    // mirror the props so async flows read the latest values (same as class `this.props`)
-    const propsRef = useRef(props);
-    propsRef.current = props;
-
     useEffect(() => {
-        props.getUserPages()
-        props.emptyCryptos();
+        getUserPages();
+        emptyCryptos();
     }, []);
 
     const savePage = async (id, origFlds, flds) => {
-        const newSlugIsValid = await props.newUserPageSlugIsValid(flds.newSlug);
+        const newSlugIsValid = await newUserPageSlugIsValid(flds.newSlug);
         if (!newSlugIsValid) {
             await setPageLinkError({
                 slug: id,
@@ -63,7 +68,7 @@ function UserPages(props) {
 
         const newPages = [];
 
-        propsRef.current.pages.forEach((page) => {
+        store.getState().userPages.userPages.forEach((page) => {
             if (id === page.id) {
                 if (flds.newSlug) {
                     newPages.push({
@@ -83,7 +88,7 @@ function UserPages(props) {
                 newPages.push(page);
             }
         })
-        propsRef.current.setPages(newPages)
+        dispatch(userPagesActions.userPagesSet(newPages))
         setPageIdBeingSaved(null)
 
         return true;
@@ -100,7 +105,7 @@ function UserPages(props) {
             <BrowserTabTitle subtitle={'Your pages'}/>
             <Container className={'user-pages'}>
                 <Row>
-                    {props.pages.map(page => {
+                    {userPages.map(page => {
                         const locale = "en-CA";
                         const dateOptions = {year: 'numeric', month: 'long', day: 'numeric'};
                         const timeOptions = {hour: 'numeric', minute: '2-digit'}
@@ -119,27 +124,15 @@ function UserPages(props) {
                                     updateDate={updateDate}
                                     updateTime={updateTime}
                                     save={savePage}
-                                    saving={pageIdBeingSaved === page.id || props.pageBeingDeleted === page.id}
-                                    delete={props.deleteUserPage}
-                                    deleteDraftPage={props.deleteDraftPage}
+                                    saving={pageIdBeingSaved === page.id || userPageBeingDeleted === page.id}
                                     pageLinkError={pageLinkError}
                                     clearPageLinkError={clearPageLinkError}
-                                    confirmModal={props.confirmModal}
                                 />
                             </Col>
                         )
                     })}
                     <Col xs={12} sm={6} lg={4}>
-                        <NewUserPageForm
-                            slugAlreadyExists={props.slugBeingSavedAlreadyExists}
-                            title={props.newPageTitle}
-                            slug={props.newPageSlug}
-                            setTitle={props.setNewPageTitle}
-                            setSlug={props.setNewPageSlug}
-                            save={props.savePage}
-                            saving={props.savingPage}
-                            clearFlds={props.clearNewPageFlds}
-                        />
+                        <NewUserPageForm/>
                     </Col>
                 </Row>
             </Container>

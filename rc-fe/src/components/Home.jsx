@@ -1,10 +1,11 @@
 import Jumbotron from "./Jumbotron";
 import {Button} from "react-bootstrap";
-import {useTheme, usePage} from '../context';
+import {useNavigate} from "react-router-dom";
+import {useSelector} from "react-redux";
 
 function Home() {
-    const {theme} = useTheme();
-    const {navigate} = usePage();
+    const theme = useSelector((state) => state.theme.theme);
+    const navigate = useNavigate();
     const contProps = {}
 
     contProps.img = {

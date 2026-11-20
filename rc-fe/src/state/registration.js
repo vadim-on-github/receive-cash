@@ -1,0 +1,214 @@
+import axios from 'axios';
+import {doc, setDoc} from 'firebase/firestore';
+import {db} from '../firebase-config';
+import {store, accountActions, LOGGING} from './store';
+import {validateEmail} from './utils';
+import {signIntoFirebase} from './auth';
+import {closeRegForm} from './ui';
+
+const {dispatch, getState} = store;
+
+export const setRegistrationEmail = (e) =>
+  dispatch(accountActions.newUserEmailSet(e.currentTarget.value.trim()));
+
+export const setRegistrationPass = (e) =>
+  dispatch(accountActions.newUserPassSet(e.currentTarget.value));
+
+export const setVerifError = (error) => dispatch(accountActions.newUserVerifErrorSet(error));
+
+export const setEmailError = (error) => dispatch(accountActions.newUserEmailErrorSet(error));
+
+export const setRegistered = (bool) => dispatch(accountActions.newUserRegisteredSet(bool));
+
+export const setVerified = (bool) => dispatch(accountActions.newUserVerifiedSet(bool));
+
+export const deverifyNewAccount = () => dispatch(accountActions.newUserVerifiedSet(false));
+
+export const forgetSocialUserRegistered = () =>
+  dispatch(accountActions.socialUserRegisteredSet(false));
+
+export function cancelNewUserVerif() {
+  dispatch(accountActions.newUserVerifCanceled());
+}
+
+export async function sendNewUserEmailVerifCode() {
+  dispatch(accountActions.registeringUserSet(true));
+  if (LOGGING) console.log(getState().account.newUserEmail);
+
+  const send = () => {
+    return new Promise(function (resolve, reject) {
+      axios({
+        url: import.meta.env.VITE_AUTH_HOST + '/send_new_user_email_verif_code.php',
+        method: 'post',
+        withCredentials: false,
+        data: {
+          email: getState().account.newUserEmail,
+        },
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+      }).then(function (response) {
+        resolve(response.data);
+      }).catch(function (error) {
+        console.error(error);
+        reject(error);
+      });
+    });
+  };
+  if (!validateEmail(getState().account.newUserEmail.trim())) {
+    dispatch(accountActions.newUserEmailErrorSet('Invalid email address'));
+    dispatch(accountActions.registeringUserSet(false));
+    return;
+  }
+
+  const request = await send();
+
+  if (request.registered) {
+    dispatch(accountActions.newUserRegistered());
+  }
+  if (request.password_set) {
+    dispatch(accountActions.newUserOfferedToLogin());
+  }
+
+  if (LOGGING) console.log(request);
+
+  dispatch(accountActions.registeringUserSet(false));
+}
+
+export async function saveNewUserPass() {
+  const saveNewUserPass = function () {
+    return new Promise(function (resolve, reject) {
+      axios({
+        url: import.meta.env.VITE_AUTH_HOST + '/set_new_user_password.php',
+        method: 'post',
+        withCredentials: false,
+        data: {
+          email: getState().account.newUserEmail,
+          pass: getState().account.newUserPass,
+        },
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+      }).then(function (response) {
+        resolve(response.data);
+      }).catch(function (error) {
+        console.error(error);
+        reject(error);
+      });
+    });
+  };
+
+  dispatch(accountActions.registeringUserSet(true));
+
+  const savingNewUserPass = await saveNewUserPass();
+  if (LOGGING) console.log(savingNewUserPass);
+
+  if (savingNewUserPass.password_set) {
+    dispatch(accountActions.newUserPasswordWasSet());
+    const uid = savingNewUserPass.uid;
+    const signedInToFirebase = await signIntoFirebase(savingNewUserPass.firebase_token);
+    if (signedInToFirebase) {
+      await setDoc(doc(db, `users/${uid}`), {
+        loginProvider: 'email and password',
+      });
+      dispatch(accountActions.sessionStarted({uid, provider: 'email and password'}));
+    } else {
+      console.error('Error signing into Firebase');
+    }
+  } else {
+    dispatch(accountActions.newUserVerifErrorSet(savingNewUserPass.verif_error));
+  }
+  dispatch(accountActions.registeringUserSet(false));
+}
+
+export async function verifyNewUser() {
+  const verifyUser = function () {
+    return new Promise(function (resolve, reject) {
+      axios({
+        url: import.meta.env.VITE_AUTH_HOST + '/verifyUser.php',
+        method: 'post',
+        withCredentials: false,
+        data: {
+          email: getState().account.newUserEmail,
+          verifCode: getState().account.newUserVerifCode,
+        },
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+      }).then(function (response) {
+        resolve(response.data);
+      }).catch(function (error) {
+        console.error(error);
+        reject(error);
+      });
+    });
+  };
+
+  dispatch(accountActions.registeringUserSet(true));
+
+  const userVerification = await verifyUser();
+  if (LOGGING) console.log(userVerification);
+
+  if (userVerification.verified) {
+    dispatch(accountActions.newUserVerifiedSet(true));
+  } else {
+    dispatch(accountActions.newUserVerifErrorSet(userVerification.verif_error));
+  }
+  dispatch(accountActions.registeringUserSet(false));
+}
+
+export async function setNewUserPass() {
+  const setPass = function () {
+    return new Promise(function (resolve, reject) {
+      axios({
+        url: import.meta.env.VITE_AUTH_HOST + '/set_new_user_password.php',
+        method: 'post',
+        withCredentials: false,
+        data: {
+          email: getState().account.newUserEmail,
+          pass: getState().account.newUserPass,
+        },
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+      }).then(function (response) {
+        resolve(response.data);
+      }).catch(function (error) {
+        console.error(error);
+        reject(error);
+      });
+    });
+  };
+
+  dispatch(accountActions.registeringUserSet(true));
+
+  const settingPass = await setPass();
+  if (LOGGING) console.log(settingPass);
+
+  if (settingPass.verified) {
+    dispatch(accountActions.newUserVerifiedSet(settingPass.verified));
+    const uid = settingPass.uid;
+
+    const signedIn = await signIntoFirebase(settingPass.token);
+    if (signedIn) {
+      await setDoc(doc(db, `users/${uid}`), {
+        loginProvider: 'email and password',
+      });
+      dispatch(accountActions.sessionStarted({uid, provider: 'email and password'}));
+      closeRegForm();
+    } else {
+      console.error('Error signing in after user verification');
+    }
+  } else {
+    dispatch(accountActions.newUserVerifErrorSet(settingPass.verif_error));
+  }
+  dispatch(accountActions.registeringUserSet(false));
+}
+
+export async function cancelUserReg() {
+  const {newUserRegistered, newUserPasswordSet} = getState().account;
+  if (newUserRegistered && !newUserPasswordSet) {
+    await deleteNewAccount();
+  }
+  dispatch(accountActions.registrationReset());
+}

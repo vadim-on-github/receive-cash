@@ -1,9 +1,30 @@
 import {Alert, Button, Form, Modal} from "react-bootstrap";
 import {useState} from "react";
-import {useTheme} from '../../context';
+import {useSelector} from "react-redux";
+import {
+  clearResetPassEmailError,
+  clearResetPassVerifCodeError,
+  forgetPasswordWasReset,
+  resetPasswordAndLogin,
+  setResetPassVerifCode,
+  verifyCodeForPasswordReset,
+  verifyEmailAndSendVerifCodeForPassReset,
+} from '../../state/accountSecurity';
+import {setLoginEmail} from '../../state/auth';
 
-export function ResetPasswordModal(props) {
-    const {theme} = useTheme();
+export function ResetPasswordModal() {
+    const theme = useSelector((state) => state.theme.theme);
+    const shown = useSelector((state) => state.ui.resetPasswordFormOpened);
+    const {
+      loginEmail: email, passwordReset, resetPassEmailError: emailError,
+      resetPassVerifCode: verifCode, resetPassVerifCodeError: verifCodeError,
+      resetPassVerifEmailSentTo: verifEmailSentTo,
+      resetPassCodeVerifiedFor: codeVerifiedFor,
+      requestingPasswordResetCode: requestingCode,
+      verifyingCodeForPassResetAsync: verifyingCode,
+      resettingPassword: requestingPassword,
+      passwordResetError,
+    } = useSelector((state) => state.account);
     const [newPassword, setNewPassword] = useState('');
 
     const resetFlds = () => {
@@ -13,8 +34,8 @@ export function ResetPasswordModal(props) {
     const emailKeyboardEntry = (e) => {
         const code = (e.keyCode ? e.keyCode : e.which);
         if (code === 13) { //Enter
-            if (props.email !== '' && !props.requestingCode) {
-                props.verifyEmailAndSendVerifCode();
+            if (email !== '' && !requestingCode) {
+                verifyEmailAndSendVerifCode();
             }
         }
     };
@@ -22,8 +43,8 @@ export function ResetPasswordModal(props) {
     const verifCodeKeyboardEntry = (e) => {
         const code = (e.keyCode ? e.keyCode : e.which);
         if (code === 13) { //Enter
-            if (props.verifCode !== '' && !props.verifyingCode) {
-                props.verifyCode()
+            if (verifCode !== '' && !verifyingCode) {
+                verifyCode()
             }
         }
     };
@@ -31,8 +52,8 @@ export function ResetPasswordModal(props) {
     const passwordKeyboardEntry = (e) => {
         const code = (e.keyCode ? e.keyCode : e.which);
         if (code === 13) { //Enter keycode
-            if (newPassword !== '' && !props.requestingPassword) {
-                props.resetPasswordAndLogin(newPassword)
+            if (newPassword !== '' && !requestingPassword) {
+                resetPasswordAndLogin(newPassword)
             }
         }
     };
@@ -40,13 +61,13 @@ export function ResetPasswordModal(props) {
     return (
         <Modal
             dialogClassName={`${theme}-theme reset-pass-form`}
-            show={props.shown}
+            show={shown}
             onHide={() => {
-                if (props.passwordReset) {
+                if (passwordReset) {
                     resetFlds();
-                    props.forgetPasswordWasReset();
+                    forgetPasswordWasReset();
                 }
-                props.close()
+                closeResetPasswordModal()
             }}
             size={'sm'}
         >
@@ -54,7 +75,7 @@ export function ResetPasswordModal(props) {
                 <Modal.Title>Reset password</Modal.Title>
             </Modal.Header>
             <Modal.Body>
-                {props.passwordReset ? (
+                {passwordReset ? (
                     <Alert variant={"success"} className={'mb-0'}>
                         Your password has been changed and you are now logged in
                     </Alert>
@@ -63,52 +84,52 @@ export function ResetPasswordModal(props) {
                         <Form.Control
                             type="text"
                             className={
-                                props.codeVerifiedFor !== '' &&
-                                props.email === props.codeVerifiedFor ?
+                                codeVerifiedFor !== '' &&
+                                email === codeVerifiedFor ?
                                     'is-valid' :
                                     ''
                             }
                             placeholder={'Email address'}
-                            value={props.email}
+                            value={email}
                             autoFocus
                             onInput={(e) => {
-                                props.clearEmailError();
-                                props.setEmail(e.currentTarget.value.trim());
+                                clearResetPassEmailError();
+                                setLoginEmail(e.currentTarget.value.trim());
                             }}
                             onKeyUp={emailKeyboardEntry}
                         />
-                        {props.emailError !== '' ? (
+                        {emailError !== '' ? (
                             <Form.Text className={`d-block text-danger text-start text-input-error`}>
-                                {props.emailError}
+                                {emailError}
                             </Form.Text>
                         ) : ''}
 
                         {
-                            props.verifEmailSentTo !== '' &&
-                            props.email === props.verifEmailSentTo &&
-                            props.email !== props.codeVerifiedFor ? (
+                            verifEmailSentTo !== '' &&
+                            email === verifEmailSentTo &&
+                            email !== codeVerifiedFor ? (
                                 <>
                                     <Form.Control
                                         type="text"
                                         className={'mt-3'}
                                         placeholder={'Verification code'}
-                                        value={props.verifCode}
+                                        value={verifCode}
                                         autoFocus
                                         onInput={(e) => {
-                                            props.setVerifCode(e.currentTarget.value.trim())
-                                            props.clearVerifCodeError();
+                                            setResetPassVerifCode(e.currentTarget.value.trim())
+                                            clearResetPassVerifCodeError();
                                         }}
                                         onKeyUp={verifCodeKeyboardEntry}
                                     />
-                                    {props.verifCodeError !== '' ? (
+                                    {verifCodeError !== '' ? (
                                         <Form.Text className={`d-block text-danger text-start text-input-error`}>
-                                            {props.verifCodeError}
+                                            {verifCodeError}
                                         </Form.Text>
                                     ) : ''}
                                 </>
                             ) : ('')}
 
-                        {props.codeVerifiedFor !== '' && props.email === props.codeVerifiedFor ? (
+                        {codeVerifiedFor !== '' && email === codeVerifiedFor ? (
                             <>
                                 <Form.Control
                                     type="password"
@@ -119,9 +140,9 @@ export function ResetPasswordModal(props) {
                                     onInput={(e) => setNewPassword(e.currentTarget.value)}
                                     onKeyUp={passwordKeyboardEntry}
                                 />
-                                {props.passwordResetError !== '' ? (
+                                {passwordResetError !== '' ? (
                                     <Form.Text className={`d-block text-danger text-start text-input-error`}>
-                                        {props.passwordResetError}
+                                        {passwordResetError}
                                     </Form.Text>
                                 ) : ''}
                             </>
@@ -131,42 +152,42 @@ export function ResetPasswordModal(props) {
             </Modal.Body>
             <Modal.Footer className={'justify-content-center'}>
                 <div
-                    className={"loading-flasher " + (props.verifyingCode || props.requestingCode || props.requestingPassword ? 'visible' : '')}></div>
+                    className={"loading-flasher " + (verifyingCode || requestingCode || requestingPassword ? 'visible' : '')}></div>
                 {
-                    props.passwordReset ? (
+                    passwordReset ? (
                         <Button variant="primary" autoFocus onClick={() => {
                             resetFlds();
-                            props.forgetPasswordWasReset();
-                            props.close()
+                            forgetPasswordWasReset();
+                            closeResetPasswordModal()
                         }}>
                             Okay
                         </Button>
-                    ) : props.codeVerifiedFor !== '' && props.email === props.codeVerifiedFor ? (
+                    ) : codeVerifiedFor !== '' && email === codeVerifiedFor ? (
                         <Button
                             variant="success"
-                            disabled={newPassword === '' || props.requestingPassword}
+                            disabled={newPassword === '' || requestingPassword}
                             onClick={() => {
-                                props.resetPasswordAndLogin(newPassword)
+                                resetPasswordAndLogin(newPassword)
                             }}
                         >
                             Change password
                         </Button>
                     ) : (
-                        props.verifEmailSentTo !== '' &&
-                        props.email === props.verifEmailSentTo &&
-                        props.email !== props.codeVerifiedFor ? (
+                        verifEmailSentTo !== '' &&
+                        email === verifEmailSentTo &&
+                        email !== codeVerifiedFor ? (
                             <Button
                                 variant="success"
-                                disabled={props.verifCode === '' || props.verifyingCode}
-                                onClick={props.verifyCode}
+                                disabled={verifCode === '' || verifyingCode}
+                                onClick={verifyCodeForPasswordReset}
                             >
                                 Verify
                             </Button>
                         ) : (
                             <Button
                                 variant="success"
-                                disabled={props.email === '' || props.requestingCode}
-                                onClick={props.verifyEmailAndSendVerifCode}
+                                disabled={email === '' || requestingCode}
+                                onClick={verifyEmailAndSendVerifCodeForPassReset}
                             >
                                 Send verification code
                             </Button>
