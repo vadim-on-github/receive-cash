@@ -1,17 +1,20 @@
 import Jumbotron from "./Jumbotron";
 import {Button} from "react-bootstrap";
+import {useTheme, usePage} from '../context';
 
-function Home(props) {
+function Home() {
+    const {theme} = useTheme();
+    const {navigate} = usePage();
     const contProps = {}
 
     contProps.img = {
-        src: `img/intro1-${props.theme}.webp`,
+        src: `img/intro1-${theme}.webp`,
     }
     contProps.imgForNarrowerVP = {
-        src: `img/intro-${props.theme}.webp`,
+        src: `img/intro-${theme}.webp`,
     }
     contProps.imgForNarrowestVP = {
-        src: `img/intro2-${props.theme}.webp`,
+        src: `img/intro2-${theme}.webp`,
         alt: "One crypto's address with QR code floats above other cryptos' logos",
         hwPercent: 81
     }
@@ -19,7 +22,7 @@ function Home(props) {
     return (
         <>
             <Jumbotron
-                theme={props.theme}
+                theme={theme}
                 title={
                     <>
                         <span className={'text-nowrap'}>Easily view & share</span>
@@ -39,7 +42,7 @@ function Home(props) {
                         variant={'primary'}
                         type={'button'}
                         onClick={() => {
-                            props.navigate('/draft')
+                            navigate('/draft')
                         }}
                     >
                         Create a page of cryptos
@@ -48,7 +51,7 @@ function Home(props) {
             >
             </Jumbotron>
             <Jumbotron
-                theme={props.theme}
+                theme={theme}
                 title={"Live updates"}
                 id={'live-updates-info'}
                 description={

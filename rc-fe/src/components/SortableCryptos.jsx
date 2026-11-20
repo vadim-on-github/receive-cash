@@ -15,10 +15,13 @@ import * as PropTypes from "prop-types";
 import {LocalSortableCryptos} from "./LocalSortableCryptos";
 import {CloudSortableCryptos} from "./CloudSortableCryptos";
 import {Alert, Container} from "react-bootstrap";
+import {usePage} from '../context';
 
-export default function SortableCryptos(props) {
+export default function SortableCryptos() {
+    const {
+        cryptos, sortingAllowed, logging, saveCryptos, pageSlug,
+    } = usePage();
     const [activeCrypto, setActiveCrypto] = useState(null);
-    const [activeCryptoScale, setActiveCryptoScale] = useState(1);
     const sensors = useSensors(
         useSensor(MouseSensor, {
             // Require the mouse to move by 5 pixels before activating
@@ -52,7 +55,7 @@ export default function SortableCryptos(props) {
             onDragCancel={handleDragCancel}
         >
             <SortableContext
-                items={props.cryptos}
+                items={cryptos}
                 strategy={rectSortingStrategy}
             >
                 <Container>
@@ -62,15 +65,13 @@ export default function SortableCryptos(props) {
                         around, then press M again to stop moving it and save the new order
                     </Alert>
                 </Container>
-                {props.pageSlug === 'draft' ? (
+                {pageSlug === 'draft' ? (
                     <LocalSortableCryptos
                         draggedCrypto={activeCrypto}
-                        {...props}
                     />
                 ) : (
                     <CloudSortableCryptos
                         draggedCrypto={activeCrypto}
-                        {...props}
                     />
                 )}
 
@@ -83,36 +84,23 @@ export default function SortableCryptos(props) {
                     logo={activeCrypto.logo}
                     name={activeCrypto.name}
                     symbol={activeCrypto.symbol}
-                    scale={activeCryptoScale}
-                    beingDragged={false}
-                    // ref={crypto.ref}
-                    updating={props.cryptoBeingAddedAsync === activeCrypto.id}
-                    theme={props.theme}
-                    pageSlug={props.pageSlug}
-                    allCryptos={props.cryptos}
-                    updateCrypto={props.updateCrypto}
-                    deleteCrypto={props.deleteCrypto}
-                    loggedInUserIsOwner={props.loggedInUserIsOwner}
-                    requestedCrypto={props.requestedCrypto}
-                    navigate={props.navigate}
                 /> : null}
             </DragOverlay>
         </DndContext>
     );
 
     async function handleDragStart(event) {
-        if (props.logging) console.log(props.sortingAllowed)
-        if (!props.sortingAllowed) {
+        if (logging) console.log(sortingAllowed)
+        if (!sortingAllowed) {
             return
         }
         const {active} = event;
-        await setActiveCrypto(props.cryptos.filter(c => c.id === active.id)[0])
-        setActiveCryptoScale(1.05);
+        await setActiveCrypto(cryptos.filter(c => c.id === active.id)[0])
     }
 
     async function handleDragEnd(event) {
-        if (props.logging) console.log(props.sortingAllowed)
-        if (!props.sortingAllowed) {
+        if (logging) console.log(sortingAllowed)
+        if (!sortingAllowed) {
             return
         }
         const {active, over} = event;
@@ -122,15 +110,13 @@ export default function SortableCryptos(props) {
                 const newIndex = oldCryptos.map(e => e.id).indexOf(over.id);
                 return arrayMove(oldCryptos, oldIndex, newIndex);
             }
-            props.saveCryptos(newCryptos(props.cryptos));
+            saveCryptos(newCryptos(cryptos));
         }
 
-        await setActiveCryptoScale(1);
         setActiveCrypto(null);
     }
 
     async function handleDragCancel(event) {
-        await setActiveCryptoScale(1);
         setActiveCrypto(null);
     }
 }

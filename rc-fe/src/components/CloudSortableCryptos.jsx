@@ -1,18 +1,21 @@
 import {Col} from "react-bootstrap";
 import SortableCrypto from "./SortableCrypto";
 import {useEffect} from "react";
+import {usePage} from '../context';
 
-export function CloudSortableCryptos(props) {
+export function CloudSortableCryptos({draggedCrypto}) {
+    const {cryptos, logging, allowPageDataListening, disallowPageDataListening} = usePage();
+
     useEffect(() => {
-        if (props.logging) console.log('mounting cloud sortable cryptos')
-        props.allowPageDataListening();
+        if (logging) console.log('mounting cloud sortable cryptos')
+        allowPageDataListening();
         return () => {
-            if (props.logging) console.log('unmounting cloud sortable cryptos')
-            props.disallowPageDataListening();
+            if (logging) console.log('unmounting cloud sortable cryptos')
+            disallowPageDataListening();
         };
     }, []);
 
-    return props.cryptos.map((crypto) =>
+    return cryptos.map((crypto) =>
         <Col xxxxs={6} md={4} lg={3}
              key={crypto.id}
         >
@@ -23,20 +26,7 @@ export function CloudSortableCryptos(props) {
                 logo={crypto.logo}
                 name={crypto.name}
                 symbol={crypto.symbol}
-                beingDragged={false}
-                scale={1}
-                // ref={crypto.ref}
-                updating={props.cryptoBeingAddedAsync === crypto.id}
-                draggedCrypto={props.draggedCrypto}
-                theme={props.theme}
-                pageSlug={props.pageSlug}
-                allCryptos={props.cryptos}
-                updateCrypto={props.updateCrypto}
-                deleteCrypto={props.deleteCrypto}
-                loggedInUserIsOwner={props.loggedInUserIsOwner}
-                requestedCrypto={props.requestedCrypto}
-                navigate={props.navigate}
-                sortingAllowed={props.sortingAllowed}
+                draggedCrypto={draggedCrypto}
             />
         </Col>
     )

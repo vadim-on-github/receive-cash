@@ -5,32 +5,29 @@ import PropTypes from 'prop-types';
 import SortableCryptos from './SortableCryptos';
 import {UnsortableCryptos} from "./UnsortableCryptos";
 import BrowserTabTitle from "./BrowserTabTitle";
+import {usePage} from '../context';
 
-function Cryptos(props) {
+function Cryptos() {
+    const {pageSlug, userPageTitle, loggedInUserIsOwner, clearNewPageFlds} = usePage();
+
     useEffect(() => {
-        props.clearNewPageFlds();
+        clearNewPageFlds();
     }, []);
 
     return (
         <Container>
             <BrowserTabTitle
-                subtitle={props.pageSlug === 'draft' ? 'New cryptos page' : props.pageTitle}/>
+                subtitle={pageSlug === 'draft' ? 'New cryptos page' : userPageTitle}/>
             <Row className={'cryptos-page'}>
-                {props.pageSlug === 'draft' || props.loggedInUserIsOwner ? (
+                {pageSlug === 'draft' || loggedInUserIsOwner ? (
                     <>
-                        <SortableCryptos {...props}/>
+                        <SortableCryptos/>
                         <Col xxxxs={12} xxxs={6} md={4} lg={3}>
-                            <AddCryptoForm
-                                addCrypto={props.addCrypto}
-                                theme={props.theme}
-                                newCryptoNameError={props.newCryptoNameError}
-                                clearNewCryptoNameError={props.clearNewCryptoNameError}
-                                logging={props.logging}
-                            />
+                            <AddCryptoForm/>
                         </Col>
                     </>
                 ) : (
-                    <UnsortableCryptos {...props} />
+                    <UnsortableCryptos/>
                 )}
             </Row>
         </Container>

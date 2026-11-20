@@ -1,8 +1,11 @@
 import {Alert, Button, Col, Form, Modal, Row} from "react-bootstrap";
 import {AuthButton} from "../AuthButton";
 import {TickIcon} from "../icons/TickIcon";
+import {useTheme, useSession} from '../../context';
 
 function RegistrationForm(props) {
+    const {theme} = useTheme();
+    const {loggedIn} = useSession();
     const onExitedCallback = () => {
     }
 
@@ -46,20 +49,20 @@ function RegistrationForm(props) {
         <Modal
             show={props.opened}
             dialogClassName={
-                `${props.theme}-theme reg-form ` +
+                `${theme}-theme reg-form ` +
                 (props.registering ? 'registeringUser' : '') +
                 (props.offeredToLogin ? ' offeredToLogin ' : '') +
                 (props.socialUserRegistered ? ' socialUserRegistered ' : '') +
                 (props.registered && props.verified && props.passwordSet ? ' accountCreated ' : '')
             }
             onHide={props.close}
-            size={props.loggedIn || props.offeredToLogin || props.socialUserRegistered || (props.registered && props.verified && props.passwordSet) ? 'sm' : 'lg'}
+            size={loggedIn || props.offeredToLogin || props.socialUserRegistered || (props.registered && props.verified && props.passwordSet) ? 'sm' : 'lg'}
             onExited={() => {
                 onExitedCallback();
                 if (props.verified) {
                     props.deverify();
                 }
-                if (props.offeredToLogin || props.loggedIn) {
+                if (props.offeredToLogin || loggedIn) {
                     props.cancelReg();
                 }
                 props.forgetSocialUserRegistered();
@@ -229,12 +232,8 @@ function RegistrationForm(props) {
                                                     key={provider}
                                                     type={'register'}
                                                     disabled={props.registering || props.registered}
-                                                    cancelReg={props.cancelReg}
                                                     authenticateSocialUser={props.authenticateSocialUser}
                                                     authenticatingSocialUserAsync={props.authenticatingSocialUserAsync}
-                                                    authProvider={props.authProvider}
-                                                    logOut={props.logOut}
-                                                    theme={props.theme}
                                                 />
                                             )
                                         })}

@@ -1,8 +1,10 @@
 import {Button, Modal} from "react-bootstrap";
+import {useTheme} from '../../context';
 
 export function ConfirmModal(props) {
+    const {theme} = useTheme();
     return (
-        <Modal dialogClassName={`${props.theme}-theme`} size={'sm'} show={props.shown}
+        <Modal dialogClassName={`${theme}-theme`} size={'sm'} show={props.shown}
                onHide={props.close}>
             <Modal.Header closeButton>
                 <Modal.Title>Confirmation</Modal.Title>

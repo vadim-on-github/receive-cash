@@ -6,6 +6,7 @@ import {deleteDoc, doc, setDoc, updateDoc} from 'firebase/firestore';
 import {NewUserPageForm} from "./NewUserPageForm";
 import BrowserTabTitle from "./BrowserTabTitle";
 import {useEffect, useRef, useState} from "react";
+import {useTheme, usePage} from '../context';
 
 UserPage.propTypes = {
     bg: PropTypes.any,
@@ -18,6 +19,8 @@ UserPage.propTypes = {
 };
 
 function UserPages(props) {
+    const {theme} = useTheme();
+    const {navigate} = usePage();
     const [pageLinkError, setPageLinkError] = useState({
         slug: '',
         text: ''
@@ -110,13 +113,11 @@ function UserPages(props) {
                         return (
                             <Col key={page.id} xs={12} sm={6} lg={4}>
                                 <UserPage
-                                    theme={props.theme}
                                     page={page}
                                     creationDate={creationDate}
                                     creationTime={creationTime}
                                     updateDate={updateDate}
                                     updateTime={updateTime}
-                                    navigate={props.navigate}
                                     save={savePage}
                                     saving={pageIdBeingSaved === page.id || props.pageBeingDeleted === page.id}
                                     delete={props.deleteUserPage}
@@ -124,14 +125,12 @@ function UserPages(props) {
                                     pageLinkError={pageLinkError}
                                     clearPageLinkError={clearPageLinkError}
                                     confirmModal={props.confirmModal}
-                                    saveCryptosToLocalStorage={props.saveCryptosToLocalStorage}
                                 />
                             </Col>
                         )
                     })}
                     <Col xs={12} sm={6} lg={4}>
                         <NewUserPageForm
-                            theme={props.theme}
                             slugAlreadyExists={props.slugBeingSavedAlreadyExists}
                             title={props.newPageTitle}
                             slug={props.newPageSlug}
@@ -139,7 +138,6 @@ function UserPages(props) {
                             setSlug={props.setNewPageSlug}
                             save={props.savePage}
                             saving={props.savingPage}
-                            loggedInUser={props.loggedInUser}
                             clearFlds={props.clearNewPageFlds}
                         />
                     </Col>

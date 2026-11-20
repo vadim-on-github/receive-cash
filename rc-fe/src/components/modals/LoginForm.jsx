@@ -1,8 +1,11 @@
 import Modal from "react-bootstrap/Modal";
 import {Button, Col, Form, Row} from "react-bootstrap";
 import {AuthButton} from "../AuthButton";
+import {useTheme, useSession} from '../../context';
 
 function LoginForm(props) {
+    const {theme} = useTheme();
+    const {loggedIn} = useSession();
     const setLoginEmail = (e) => {
         props.setLoginEmail(e.currentTarget.value.trim());
         props.setLoginEmailError('');
@@ -24,8 +27,8 @@ function LoginForm(props) {
     };
 
     return (
-        <Modal show={props.opened && !props.loggedIn}
-               dialogClassName={`${props.theme}-theme login-form ` + (
+        <Modal show={props.opened && !loggedIn}
+               dialogClassName={`${theme}-theme login-form ` + (
                    props.loggingInAsync ? 'loggingInAsync' : ''
                )}
                onHide={props.close}>
@@ -96,8 +99,6 @@ function LoginForm(props) {
                                         type={'login'}
                                         authenticateSocialUser={props.authenticateSocialUser}
                                         authenticatingSocialUserAsync={props.authenticatingSocialUserAsync}
-                                        logOut={props.logOut}
-                                        theme={props.theme}
                                     />
                                 )
                             })}

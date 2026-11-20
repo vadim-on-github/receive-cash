@@ -1,15 +1,18 @@
 import React, {useState} from "react";
 import {Nav, Navbar} from "react-bootstrap";
 import {NavLink} from "react-router-dom";
+import {useTheme, usePage} from '../context';
 
-export function Footer(props) {
+export function Footer() {
+  const {theme} = useTheme();
+  const {navigate} = usePage();
   const [emailShown, setEmailShown] = useState(false);
   return <footer className={`footer mt-auto`}>
-    <Navbar bg={props.theme} variant={props.theme} data-bs-theme={props.theme}>
+    <Navbar bg={theme} variant={theme} data-bs-theme={theme}>
       <div className="container">
         <Navbar.Brand href="/" onClick={(e) => {
           e.preventDefault()
-          props.navigate('/')
+          navigate('/')
         }
         }>
           <span className={'text-muted'}>{import.meta.env.VITE_SITE_NAME} </span>

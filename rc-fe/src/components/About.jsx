@@ -1,15 +1,17 @@
 import {Card, Col, Container, ListGroup, Row} from "react-bootstrap";
 import React from "react";
+import {useTheme} from '../context';
 
-export function About(props) {
+export function About() {
+  const {theme} = useTheme();
   return (
     <Container>
       <Row>
         <Col xxxxs={12} md={6} xl={3}>
           <Card
             className={'mb-4'}
-            bg={props.theme}
-            text={props.theme === 'light' ? 'dark' : 'white'}
+            bg={theme}
+            text={theme === 'light' ? 'dark' : 'white'}
           >
             <Card.Header>
               <h2 className={'mb-0'}>About</h2>
@@ -18,12 +20,12 @@ export function About(props) {
               <p>This project was launched in 2023 to ease crypto transactions</p>
             </Card.Body>
             <ListGroup variant="flush">
-              <ListGroup.Item className={'bg-' + props.theme}>
+              <ListGroup.Item className={'bg-' + theme}>
                 <Card.Link href={'https://github.com/vadim-on-github/receive-cash'} target={'_blank'}>
                   Open source on GitHub
                 </Card.Link>
               </ListGroup.Item>
-              <ListGroup.Item className={'bg-' + props.theme}>
+              <ListGroup.Item className={'bg-' + theme}>
                 <Card.Link href={'https://memo.cash/profile/1MAGxXBnqxuQ18aeiHtRVCaewSVjQSGbKe'}
                            target={'_blank'}>
                   Social at Memo.cash
@@ -35,8 +37,8 @@ export function About(props) {
         <Col xxxxs={12} md={6} xl={3}>
           <Card
             className={'mb-4'}
-            bg={props.theme}
-            text={props.theme === 'light' ? 'dark' : 'white'}
+            bg={theme}
+            text={theme === 'light' ? 'dark' : 'white'}
           >
             <Card.Header>
               <h2 className={'mb-0'}>Cryptos</h2>

@@ -2,10 +2,10 @@ import React, {useEffect} from 'react';
 import {useSortable} from '@dnd-kit/sortable';
 import {CSS} from '@dnd-kit/utilities';
 import Crypto from "./Crypto";
-import {useEventListener} from 'usehooks-ts'
-import {useRef} from 'react'
+import {usePage} from '../context';
 
 export default function SortableCrypto(props) {
+    const {sortingAllowed, pageSlug, navigate} = usePage();
     const {
         attributes,
         listeners,
@@ -14,7 +14,7 @@ export default function SortableCrypto(props) {
         transition,
     } = useSortable({
         id: props.id,
-        disabled: !props.sortingAllowed
+        disabled: !sortingAllowed
     });
 
     const style = {
@@ -23,7 +23,7 @@ export default function SortableCrypto(props) {
     };
 
     const open = () => {
-        props.navigate(`/${props.pageSlug}/${props.symbol.toLowerCase()}`)
+        navigate(`/${pageSlug}/${props.symbol.toLowerCase()}`)
     }
 
 
@@ -56,7 +56,15 @@ export default function SortableCrypto(props) {
             onKeyUp={keyboardEntryHandler}
             aria-label={props.name + ' (' + props.symbol + ')'}
         >
-            <Crypto {...props} sortable={true}/>
+            <Crypto
+                id={props.id}
+                address={props.address}
+                icon={props.icon}
+                logo={props.logo}
+                name={props.name}
+                symbol={props.symbol}
+                sortable={true}
+            />
         </button>
     );
 }

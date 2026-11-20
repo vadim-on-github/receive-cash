@@ -3,12 +3,14 @@ import {Button, Col, Row} from "react-bootstrap";
 import {useState} from "react";
 import ShareButton from "../ShareButton";
 import {CopyToClipboard} from 'react-copy-to-clipboard';
+import {useTheme} from '../../context';
 
 function UserPageSharingModal(props) {
+    const {theme} = useTheme();
     const [linkCopied, setLinkCopied] = useState(false);
 
     return (
-        <Modal show={props.opened} dialogClassName={`${props.theme}-theme`}
+        <Modal show={props.opened} dialogClassName={`${theme}-theme`}
                onHide={props.closeSharingModal}>
             <Modal.Header closeButton>
                 <Modal.Title>Share your page</Modal.Title>

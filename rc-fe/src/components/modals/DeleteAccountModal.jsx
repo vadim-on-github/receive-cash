@@ -1,8 +1,11 @@
 import {Alert, Button, Form, Modal} from "react-bootstrap";
 import axios from "axios";
 import {useState} from "react";
+import {useTheme, useSession} from '../../context';
 
 export function DeleteAccountModal(props) {
+    const {theme} = useTheme();
+    const {loggedInUser, loginProvider} = useSession();
     const [password, setPassword] = useState('');
     const [passwordError, setPasswordError] = useState('');
     const [confirmingPassword, setConfirmingPassword] = useState(false);
@@ -15,14 +18,13 @@ export function DeleteAccountModal(props) {
             method: 'post',
             withCredentials: false,
             data: {
-                email: props.loggedInUser,
+                email: loggedInUser,
                 pass: password,
             },
             headers: {
                 'Content-Type': 'application/x-www-form-urlencoded'
             }
         }).then(function (response) {
-            if (props.logging) console.log(response.data);
             passwordCorrect = response.data.pass_correct;
         }).catch(function (error) {
             console.error(error);
@@ -32,7 +34,7 @@ export function DeleteAccountModal(props) {
     }
 
     const formIsValid = () => {
-        return !props.deletingAccount & (props.loginProvider === 'email and password' ? password !== '' : true);
+        return !props.deletingAccount & (loginProvider === 'email and password' ? password !== '' : true);
     }
 
     const deleteEmailPassAccount = () => {
@@ -65,7 +67,7 @@ export function DeleteAccountModal(props) {
     }
 
     return (
-        <Modal dialogClassName={`${props.theme}-theme delete-account-form`}
+        <Modal dialogClassName={`${theme}-theme delete-account-form`}
                show={props.shown}
                onHide={() => {
                    setPassword('')
@@ -81,7 +83,7 @@ export function DeleteAccountModal(props) {
                     <Alert variant={"success"} className={'mb-0'}>
                         Account deleted
                     </Alert>
-                ) : props.loginProvider === 'email and password' ? (
+                ) : loginProvider === 'email and password' ? (
                     <>
                         <Form.Control
                             type="password"
@@ -102,11 +104,11 @@ export function DeleteAccountModal(props) {
                 ) : (
                     <>
                         <p>
-                            Your account's login method is {props.loginProvider}
+                            Your account's login method is {loginProvider}
                         </p>
                         <p className={'mb-0'}>
                             In order to delete your account, you'll be asked to re-authenticate
-                            with {props.loginProvider}
+                            with {loginProvider}
                         </p>
                     </>
                 )}
@@ -129,7 +131,7 @@ export function DeleteAccountModal(props) {
                             variant="success"
                             disabled={!formIsValid()}
                             onClick={() => {
-                                if (props.loginProvider === 'email and password') {
+                                if (loginProvider === 'email and password') {
                                     deleteEmailPassAccount();
                                 } else {
                                     deleteSocialAccount()

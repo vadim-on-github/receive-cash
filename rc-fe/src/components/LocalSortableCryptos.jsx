@@ -1,17 +1,20 @@
 import {Col} from "react-bootstrap";
 import SortableCrypto from "./SortableCrypto";
 import {useEffect} from "react";
+import {usePage} from '../context';
 
-export function LocalSortableCryptos(props) {
+export function LocalSortableCryptos({draggedCrypto}) {
+    const {cryptos, logging, loadLocalCryptos} = usePage();
+
     useEffect(() => {
-        if (props.logging) console.log('mounting local sortable cryptos')
-        props.loadLocalCryptos();
+        if (logging) console.log('mounting local sortable cryptos')
+        loadLocalCryptos();
         return () => {
-            if (props.logging) console.log('unmounting local sortable cryptos')
+            if (logging) console.log('unmounting local sortable cryptos')
         };
     }, []);
 
-    return props.cryptos.map((crypto) =>
+    return cryptos.map((crypto) =>
         <Col xxxxs={6} md={4} lg={3}
              key={crypto.id}
         >
@@ -22,20 +25,7 @@ export function LocalSortableCryptos(props) {
                 logo={crypto.logo}
                 name={crypto.name}
                 symbol={crypto.symbol}
-                beingDragged={false}
-                scale={1}
-                // ref={crypto.ref}
-                updating={props.cryptoBeingAddedAsync === crypto.id}
-                draggedCrypto={props.draggedCrypto}
-                theme={props.theme}
-                pageSlug={props.pageSlug}
-                allCryptos={props.cryptos}
-                updateCrypto={props.updateCrypto}
-                deleteCrypto={props.deleteCrypto}
-                loggedInUserIsOwner={props.loggedInUserIsOwner}
-                requestedCrypto={props.requestedCrypto}
-                navigate={props.navigate}
-                sortingAllowed={props.sortingAllowed}
+                draggedCrypto={draggedCrypto}
             />
         </Col>
     )

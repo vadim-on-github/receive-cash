@@ -1,7 +1,9 @@
 import {Alert, Button, Form, Modal} from "react-bootstrap";
 import {useEffect, useRef, useState} from "react";
+import {useTheme} from '../../context';
 
 export function ChangePasswordModal(props) {
+    const {theme} = useTheme();
     const okBtnRef = useRef(null);
     const [currentPassword, setCurrentPassword] = useState('');
     const [newPassword, setNewPassword] = useState('');
@@ -53,7 +55,7 @@ export function ChangePasswordModal(props) {
 
     return (
         <Modal
-            dialogClassName={`${props.theme}-theme`}
+            dialogClassName={`${theme}-theme`}
             show={props.shown}
             onHide={() => {
                 resetFlds();

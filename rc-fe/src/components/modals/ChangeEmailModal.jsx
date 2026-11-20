@@ -1,7 +1,9 @@
 import {Alert, Button, Form, Modal} from "react-bootstrap";
 import {useState} from "react";
+import {useTheme} from '../../context';
 
 export function ChangeEmailModal(props) {
+    const {theme} = useTheme();
     const [currentEmail, setCurrentEmail] = useState('');
     const [newEmail, setNewEmail] = useState('');
     const [newEmailRepeated, setNewEmailRepeated] = useState('');
@@ -49,7 +51,7 @@ export function ChangeEmailModal(props) {
 
     return (
         <Modal
-            dialogClassName={`change-email-modal ${props.theme}-theme`}
+            dialogClassName={`change-email-modal ${theme}-theme`}
             show={props.shown}
             onHide={() => {
                 if (!props.changingEmail) {

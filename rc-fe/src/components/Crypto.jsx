@@ -6,8 +6,13 @@ import {CopyToClipboard} from "react-copy-to-clipboard";
 import {TickIcon} from "./icons/TickIcon";
 import {CopyIcon} from "./icons/CopyIcon";
 import {useEffect, useRef, useState} from "react";
+import {useTheme, usePage} from '../context';
 
 function Crypto(props) {
+    const {theme} = useTheme();
+    const {pageSlug, requestedCrypto, navigate, updateCrypto, deleteCrypto, cryptoBeingAddedAsync, loggedInUserIsOwner} = usePage();
+    const updating = cryptoBeingAddedAsync === props.id;
+
     //the address lives in a ref as well, so that the debounced save always reads the latest value
     const addressRef = useRef('');
     const cancelSaveTimer = useRef(null);
@@ -43,7 +48,7 @@ function Crypto(props) {
     }
 
     const save = () => {
-        props.updateCrypto({
+        updateCrypto({
             id: props.id,
             name: props.name,
             address: addressRef.current,
@@ -52,14 +57,14 @@ function Crypto(props) {
     }
 
     const removeCrypto = () => {
-        props.deleteCrypto({
+        deleteCrypto({
             id: props.id
         });
     }
 
     const open = async (e) => {
-        if (props.pageSlug) {
-            props.navigate(`/${props.pageSlug}/${props.symbol.toLowerCase()}`)
+        if (pageSlug) {
+            navigate(`/${pageSlug}/${props.symbol.toLowerCase()}`)
         } else {
             await setForceOpened(true)
         }
@@ -67,8 +72,8 @@ function Crypto(props) {
     }
 
     const close = () => {
-        if (props.pageSlug) {
-            props.navigate(`/${props.pageSlug}`)
+        if (pageSlug) {
+            navigate(`/${pageSlug}`)
         } else {
             setForceOpened(false)
         }
@@ -77,10 +82,10 @@ function Crypto(props) {
     return (
         <>
             <Card
-                className={`crypto p-0` + (props.sortable ? '' : ' btn mb-4 ') + (props.updating ? 'updating' : '')}
-                bg={props.theme}
+                className={`crypto p-0` + (props.sortable ? '' : ' btn mb-4 ') + (updating ? 'updating' : '')}
+                bg={theme}
                 // style={{transform: `scale(${props.scale})`}}
-                text={props.theme === 'light' ? 'dark' : 'white'}
+                text={theme === 'light' ? 'dark' : 'white'}
                 onClick={open}
                 tabIndex={props.sortable ? '-1' : 0}
                 onKeyDown={props.sortable ? () => {
@@ -100,11 +105,11 @@ function Crypto(props) {
 
             <Modal
                 show={
-                    props.requestedCrypto ?
-                        (props.requestedCrypto.toLowerCase() === props.symbol.toLowerCase()) :
+                    requestedCrypto ?
+                        (requestedCrypto.toLowerCase() === props.symbol.toLowerCase()) :
                         (forceOpened)
                 }
-                dialogClassName={`crypto ${props.theme}-theme`}
+                dialogClassName={`crypto ${theme}-theme`}
                 onHide={close}
                 size={'sm'}
             >
@@ -128,14 +133,14 @@ function Crypto(props) {
                         >
                             <QRCodeSVG
                                 style={{height: "auto", maxWidth: "100%", width: "100%"}}
-                                bgColor={props.theme === 'dark' ? '#212529' : '#f8f9fa'}
-                                fgColor={props.theme === 'dark' ? '#f8f9fa' : '#212529'}
+                                bgColor={theme === 'dark' ? '#212529' : '#f8f9fa'}
+                                fgColor={theme === 'dark' ? '#f8f9fa' : '#212529'}
                                 className='qr mb-3'
                                 value={props.address}
                             />
                         </CopyToClipboard>
                         <div>
-                            {props.loggedInUserIsOwner || !props.pageSlug || props.pageSlug === 'draft' ? (
+                            {loggedInUserIsOwner || !pageSlug || pageSlug === 'draft' ? (
                                 <Form.Control as="textarea"
                                               value={address}
                                               placeholder={`Receiving address`}
@@ -167,7 +172,7 @@ function Crypto(props) {
 
 
                 <Modal.Footer>
-                    {props.loggedInUserIsOwner || props.pageSlug === 'draft' ? (
+                    {loggedInUserIsOwner || pageSlug === 'draft' ? (
                         <Button variant='link' size='sm' onClick={removeCrypto} className='d-flex'>
                             <DeleteIcon/>
                         </Button>
@@ -178,8 +183,8 @@ function Crypto(props) {
                                 key={network}
                                 network={network}
                                 text={props.address}
-                                disabled={props.pageSlug === 'draft'}
-                                link={`${import.meta.env.VITE_SITE_URL}/${props.pageSlug}/${props.symbol}`}
+                                disabled={pageSlug === 'draft'}
+                                link={`${import.meta.env.VITE_SITE_URL}/${pageSlug}/${props.symbol}`}
                             />
                         })
 

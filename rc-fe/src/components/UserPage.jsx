@@ -8,8 +8,11 @@ import ShareDropdownItem from "./ShareDropdownItem";
 import {CopyToClipboard} from "react-copy-to-clipboard";
 import {CopyIcon} from "./icons/CopyIcon";
 import {useRef, useState} from "react";
+import {useTheme, usePage} from '../context';
 
 export function UserPage(props) {
+    const {theme} = useTheme();
+    const {navigate} = usePage();
     const [editing, setEditing] = useState(false);
     const [linkCopied, setLinkCopied] = useState(false);
     const [newTitle, setNewTitle] = useState(props.page.title);
@@ -70,7 +73,7 @@ export function UserPage(props) {
     }
 
     const page = props.page;
-    const listGroupItemClass = `bg-${props.theme} text-${props.theme === "dark" ? "light" : "dark"}`;
+    const listGroupItemClass = `bg-${theme} text-${theme === "dark" ? "light" : "dark"}`;
 
     const colPropsDt = {
         xxs: 5,
@@ -89,8 +92,8 @@ export function UserPage(props) {
     return (
         <>
             <Card
-                bg={props.theme}
-                text={props.theme === "light" ? "dark" : "white"}
+                bg={theme}
+                text={theme === "light" ? "dark" : "white"}
                 className={`user-page mb-4` + (props.saving ? ' loading' : '')}
             >
                 <Card.Header className={"text-center d-flex justify-content-between align-items-center"}>
@@ -262,7 +265,7 @@ export function UserPage(props) {
                     <Row className='justify-content-center'>
                         <Col xxxxs={6} className='pe-2'>
                             <Button variant='outline-primary' className='w-100' onClick={() => {
-                                props.navigate(`/${page.id}`)
+                                navigate(`/${page.id}`)
                             }}>Open</Button>
                         </Col>
                         {page.draft ? '' : (
@@ -273,7 +276,7 @@ export function UserPage(props) {
                                         Share
                                     </Dropdown.Toggle>
 
-                                    <Dropdown.Menu variant={props.theme}>
+                                    <Dropdown.Menu variant={theme}>
                                         {['Facebook', 'Twitter', 'LinkedIn', 'Telegram', 'WhatsApp'].map(provider => {
                                             return (
                                                 <ShareDropdownItem

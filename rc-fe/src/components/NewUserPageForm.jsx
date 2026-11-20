@@ -1,8 +1,11 @@
 import {Button, Card, Form} from "react-bootstrap";
 import {NewPageFlds} from "./NewPageFlds";
 import {useEffect} from "react";
+import {useTheme} from '../context';
 
 export function NewUserPageForm(props) {
+    const {theme} = useTheme();
+
     useEffect(() => {
         props.clearFlds();
     }, []);
@@ -17,7 +20,7 @@ export function NewUserPageForm(props) {
     }
 
     return (
-        <Card bg={props.theme} text={props.theme === "light" ? "dark" : "white"} className='mb-4'>
+        <Card bg={theme} text={theme === "light" ? "dark" : "white"} className='mb-4'>
             <Card.Header as='h5' className={"text-center"}>
                 New cryptos page
             </Card.Header>

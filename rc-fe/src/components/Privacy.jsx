@@ -1,15 +1,17 @@
 import Jumbotron from "./Jumbotron";
 import {Button, Card, Col, Container, Row} from "react-bootstrap";
+import {useTheme} from '../context';
 
-export function Privacy(props) {
+export function Privacy() {
+    const {theme} = useTheme();
     return (
         <>
             <Container>
                 <Row>
                     <Col xxxxs={12} md={6} lg={4}>
                         <Card
-                            bg={props.theme}
-                            text={props.theme === 'light' ? 'dark' : 'white'}
+                            bg={theme}
+                            text={theme === 'light' ? 'dark' : 'white'}
                             className={'mb-3'}
                         >
                             <Card.Header>
@@ -30,8 +32,8 @@ export function Privacy(props) {
                     </Col>
                     <Col xxxxs={12} md={6} lg={4}>
                         <Card
-                            bg={props.theme}
-                            text={props.theme === 'light' ? 'dark' : 'white'}
+                            bg={theme}
+                            text={theme === 'light' ? 'dark' : 'white'}
                             className={'mb-3'}
                         >
                             <Card.Header>
@@ -55,8 +57,8 @@ export function Privacy(props) {
                     </Col>
                     <Col xxxxs={12} md={6} lg={4}>
                         <Card
-                            bg={props.theme}
-                            text={props.theme === 'light' ? 'dark' : 'white'}
+                            bg={theme}
+                            text={theme === 'light' ? 'dark' : 'white'}
                             className={'mb-3'}
                         >
                             <Card.Header>

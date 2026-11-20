@@ -1,7 +1,9 @@
 import {Button, Modal} from "react-bootstrap";
 import {NewPageFlds} from "../NewPageFlds";
+import {useTheme} from '../../context';
 
 function SavePageModal(props) {
+    const {theme} = useTheme();
     const handleFldKeyboardEntry = (e) => {
         const code = (e.keyCode ? e.keyCode : e.which);
         if (code === 13) { //Enter
@@ -13,7 +15,7 @@ function SavePageModal(props) {
 
     return (
         <Modal show={props.opened}
-               dialogClassName={`${props.theme}-theme save-page-form ` + (
+               dialogClassName={`${theme}-theme save-page-form ` + (
                    props.saving ? 'creating-page' : ''
                )}
                onHide={props.close}

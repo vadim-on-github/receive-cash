@@ -1,18 +1,21 @@
 import {Col} from "react-bootstrap";
 import Crypto from "./Crypto";
 import {useEffect} from "react";
+import {usePage} from '../context';
 
-export function CloudUnsortableCryptos(props) {
+export function CloudUnsortableCryptos() {
+    const {cryptos, logging, allowPageDataListening, disallowPageDataListening} = usePage();
+
     useEffect(() => {
-        if (props.logging) console.log('mounting cloud unsortable cryptos')
-        props.allowPageDataListening();
+        if (logging) console.log('mounting cloud unsortable cryptos')
+        allowPageDataListening();
         return () => {
-            if (props.logging) console.log('unmounting cloud unsortable cryptos')
-            props.disallowPageDataListening();
+            if (logging) console.log('unmounting cloud unsortable cryptos')
+            disallowPageDataListening();
         };
     }, []);
 
-    return props.cryptos.map(crypto => {
+    return cryptos.map(crypto => {
         return (
             <Col xxxxs={6} md={4} lg={3}
                  key={crypto.id}>
@@ -22,17 +25,7 @@ export function CloudUnsortableCryptos(props) {
                     address={crypto.address}
                     logo={crypto.logo}
                     icon={crypto.icon}
-                    theme={props.theme}
-                    // ref={crypto.ref}
                     id={crypto.id}
-                    pageSlug={props.pageSlug}
-                    allCryptos={props.cryptos}
-                    updateCrypto={props.updateCrypto}
-                    deleteCrypto={props.deleteCrypto}
-                    loggedInUserIsOwner={props.loggedInUserIsOwner}
-                    requestedCrypto={props.requestedCrypto}
-                    navigate={props.navigate}
-                    updating={props.cryptoBeingAddedAsync === crypto.id}
                 />
             </Col>
         )

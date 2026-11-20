@@ -1,4 +1,5 @@
 import React, {useRef, useState} from "react";
+import {useTheme, usePage} from '../context';
 import {Button, Card, Form} from "react-bootstrap";
 import {components} from "react-select";
 import AsyncSelect from "react-select/async";
@@ -141,7 +142,9 @@ const CustomSingleValue = ({...props}) => {
     )
 };
 
-function AddCryptoForm(props) {
+function AddCryptoForm() {
+    const {theme} = useTheme();
+    const {addCrypto, newCryptoNameError, clearNewCryptoNameError, logging} = usePage();
     const addCryptoBtn = useRef(null);
     const addCryptoForm = useRef(null);
     const cryptoNameInput = useRef(null); //todo see if we can get rid of these refs
@@ -163,7 +166,7 @@ function AddCryptoForm(props) {
         }
 
         const cryptoFromDropdown = allCryptos.filter((item) => item.value === cryptoNameInput.current.getValue()[0].value)[0];
-        if (props.logging) console.log(cryptoFromDropdown);
+        if (logging) console.log(cryptoFromDropdown);
 
         const crypto = {
             id: `${Date.now()}`,
@@ -175,7 +178,7 @@ function AddCryptoForm(props) {
             ref: React.createRef()
         }
 
-        const cryptoAdding = await props.addCrypto(crypto);
+        const cryptoAdding = await addCrypto(crypto);
         if (cryptoAdding !== false) {
             cryptoNameInput.current.clearValue();
             setSelectedCrypto('');
@@ -186,14 +189,14 @@ function AddCryptoForm(props) {
 
     const handleInputChange = (newValue) => {
         const inputValue = newValue;
-        props.clearNewCryptoNameError();
+        clearNewCryptoNameError();
         return inputValue;
     };
 
     return (
         <Card className='mb-4'
-              bg={props.theme}
-              text={props.theme === 'light' ? 'dark' : 'white'}
+              bg={theme}
+              text={theme === 'light' ? 'dark' : 'white'}
         >
             <Card.Header as='h5' className='text-center'>New crypto</Card.Header>
             <Card.Body>
@@ -204,8 +207,8 @@ function AddCryptoForm(props) {
                     <AsyncSelect
                         className='react-select'
                         ref={cryptoNameInput}
-                        styles={selectBoxStyles[props.theme]}
-                        theme={selectBoxThemes[props.theme]}
+                        styles={selectBoxStyles[theme]}
+                        theme={selectBoxThemes[theme]}
                         noOptionsMessage={() => {
                             return 'Start typing'
                         }}
@@ -225,9 +228,9 @@ function AddCryptoForm(props) {
                         }}
                     />
 
-                    {props.newCryptoNameError === '' ? '' : (
+                    {newCryptoNameError === '' ? '' : (
                         <Form.Text className={'text-danger text-start text-input-error d-block mb-3 ps-2'}>
-                            {props.newCryptoNameError}
+                            {newCryptoNameError}
                         </Form.Text>
                     )}
 

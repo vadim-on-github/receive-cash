@@ -33,7 +33,8 @@ import {
 import RegistrationForm from "./modals/RegistrationForm";
 import UserPages from "./UserPages";
 import axios from "axios";
-import {ThemeProvider} from "react-bootstrap";
+import {ThemeProvider as BootstrapThemeProvider} from "react-bootstrap";
+import {ThemeContext, SessionContext, PageContext} from '../context';
 import {Footer} from "./Footer";
 import {ConfirmModal} from "./modals/ConfirmModal";
 import {ChangePasswordModal} from "./modals/ChangePasswordModal";
@@ -1589,287 +1590,261 @@ function App(props) {
     })
   }
 
-    let body;
-    if (propsRef.current.body === 'cryptos') {
-      body = (
-        <Cryptos
-          pageSlug={propsRef.current.params.pageSlug}
-          pageTitle={stateRef.current.userPageTitle}
-          requestedCrypto={propsRef.current.params.cryptoSymbol}
-          loggedInUser={stateRef.current.loggedInUser}
-          loggedInUserIsOwner={stateRef.current.cryptosOwner !== '' && stateRef.current.loggedInUser !== '' && stateRef.current.cryptosOwner === stateRef.current.loggedInUser}
-          theme={stateRef.current.theme}
-          cryptos={stateRef.current.cryptos}
-          addCrypto={addCrypto}
-          updateCrypto={updateCrypto}
-          deleteCrypto={deleteCrypto}
-          allowPageDataListening={() => setState({
-            allowedToBeListeningToPageData: true,
-          })}
-          disallowPageDataListening={() => setState({
-            allowedToBeListeningToPageData: false,
-          })}
-          loadLocalCryptos={loadLocalCryptos}
-          localCryptosLoaded={stateRef.current.localCryptosLoaded}
-          navigate={propsRef.current.navigate}
-          cryptoBeingAddedAsync={stateRef.current.cryptoBeingAddedAsync}
-          newCryptoNameError={stateRef.current.newCryptoNameError}
-          clearNewCryptoNameError={() => setState({newCryptoNameError: ''})}
-          saveCryptos={saveCryptos}
-          savingCryptos={stateRef.current.savingCryptos}
-          sortingAllowed={!propsRef.current.params.cryptoSymbol && !stateRef.current.savingCryptos}
-          // disallowSorting={() => setState({sortingAllowed: false})}
-          // allowSorting={() => setState({sortingAllowed: true})}
-          clearNewPageFlds={() => setState({newPageTitle: '', newPageSlug: ''})}
-          logging={stateRef.current.logging}
-        />
-      )
-    } else if (propsRef.current.body === 'userPages' && stateRef.current.loggedInUser !== '') {
-      body = (
-        <UserPages
-          theme={stateRef.current.theme}
-          loggedInUser={stateRef.current.loggedInUser}
-          getUserPages={getUserPages}
-          pages={stateRef.current.userPages}
-          setPages={(pages) => setState({userPages: pages})}
-          navigate={propsRef.current.navigate}
-          slugBeingSavedAlreadyExists={stateRef.current.slugBeingSavedAlreadyExists}
-          newPageTitle={stateRef.current.newPageTitle}
-          newPageSlug={stateRef.current.newPageSlug}
-          setNewPageTitle={(e) => setState({newPageTitle: e.currentTarget.value})}
-          setNewPageSlug={(e) => setState({
-            newPageSlug: e.currentTarget.value.replace(/[^a-zA-Z0-9\-_]/, ''),
-            slugBeingSavedAlreadyExists: false
-          })}
-          clearNewPageFlds={() => {
-            setState({newPageTitle: '', newPageSlug: ''})
-          }}
-          savePage={saveNewEmptyPage}
-          deleteUserPage={deleteUserPage}
-          pageBeingDeleted={stateRef.current.userPageBeingDeleted}
-          deleteDraftPage={deleteDraftPage}
-          newUserPageSlugIsValid={newUserPageSlugIsValid}
-          confirmModal={confirmModal}
-          saveCryptosToLocalStorage={saveCryptosToLocalStorage}
-          emptyCryptos={() => setState({cryptos: []})}
-          savingPage={stateRef.current.savingPage}
-        />
-      )
-    } else if (propsRef.current.body === 'home') {
-      body = <Home
-        theme={stateRef.current.theme}
-        navigate={propsRef.current.navigate}
-      />
-    } else if (propsRef.current.body === 'privacy') {
-      body = <Privacy theme={stateRef.current.theme}/>
-    } else if (propsRef.current.body === 'about') {
-      body = <About theme={stateRef.current.theme}/>;
-    }
+  // context values provided to the whole tree
+  const themeValue = {
+    theme: stateRef.current.theme,
+    setTheme
+  };
+  const sessionValue = {
+    loggedInUser: stateRef.current.loggedInUser,
+    loginProvider: stateRef.current.loginProvider,
+    loggedIn: stateRef.current.loggedInUser !== '',
+    logOut,
+    openLoginForm,
+    openRegForm,
+    openChangePasswordModal: () => setState({changePasswordModalShown: true}),
+    openChangeEmailModal: () => setState({changeEmailModalShown: true}),
+    openDeleteAccountModal: () => setState({deleteAccountModalShown: true}),
+  };
+  const pageValue = {
+    body: propsRef.current.body,
+    pageSlug: propsRef.current.params.pageSlug,
+    requestedCrypto: propsRef.current.params.cryptoSymbol,
+    navigate: propsRef.current.navigate,
+    logging: stateRef.current.logging,
+    userPageTitle: stateRef.current.userPageTitle,
+    cryptosLoading: stateRef.current.cryptosLoading,
+    userPagesLoading: stateRef.current.userPagesLoading,
+    loggedInUserIsOwner: stateRef.current.cryptosOwner !== '' && stateRef.current.loggedInUser !== '' && stateRef.current.cryptosOwner === stateRef.current.loggedInUser,
+    cryptos: stateRef.current.cryptos,
+    addCrypto,
+    updateCrypto,
+    deleteCrypto,
+    saveCryptos,
+    savingCryptos: stateRef.current.savingCryptos,
+    sortingAllowed: !propsRef.current.params.cryptoSymbol && !stateRef.current.savingCryptos,
+    cryptoBeingAddedAsync: stateRef.current.cryptoBeingAddedAsync,
+    newCryptoNameError: stateRef.current.newCryptoNameError,
+    clearNewCryptoNameError: () => setState({newCryptoNameError: ''}),
+    allowPageDataListening: () => setState({allowedToBeListeningToPageData: true}),
+    disallowPageDataListening: () => setState({allowedToBeListeningToPageData: false}),
+    loadLocalCryptos,
+    localCryptosLoaded: stateRef.current.localCryptosLoaded,
+    clearNewPageFlds: () => setState({newPageTitle: '', newPageSlug: ''}),
+    setSavePageIntent: (val) => setState({savePageIntent: val}),
+    openSavePageModal: () => setState({savePageModalOpened: true}),
+  };
 
-    return (
-      <ThemeProvider
-        breakpoints={['xxl', 'xl', 'lg', 'md', 'sm', 'xs', 'xxs', 'xxxs', 'xxxxs']}
-        minBreakpoint="xxxxs"
-      >
-        <div className={`${stateRef.current.theme}-theme d-flex flex-column h-100`}>
-          <main className={`flex-shrink-0`}>
-            <Header
-              theme={stateRef.current.theme}
-              body={propsRef.current.body}
-              setTheme={setTheme}
-              pageSlug={propsRef.current.params.pageSlug}
-              userPageTitle={stateRef.current.userPageTitle}
-              loggedInUser={stateRef.current.loggedInUser}
-              loggedInUserIsOwner={stateRef.current.cryptosOwner !== '' && stateRef.current.loggedInUser !== '' && stateRef.current.cryptosOwner === stateRef.current.loggedInUser}
-              loggedIn={stateRef.current.loggedInUser !== ''}
-              loginProvider={stateRef.current.loginProvider}
-              openLoginForm={openLoginForm}
-              openRegForm={openRegForm}
-              logOut={logOut}
-              navigate={propsRef.current.navigate}
-              params={propsRef.current.params}
-              openChangePasswordModal={() => setState({changePasswordModalShown: true})}
-              openChangeEmailModal={() => setState({changeEmailModalShown: true})}
-              openDeleteAccountModal={() => setState({deleteAccountModalShown: true})}
-              setSavePageIntent={(val) => setState({savePageIntent: val})}
-              openSavePageModal={() => setState({savePageModalOpened: true})}
-              loadLocalCryptos={loadLocalCryptos}
-              cryptosLoading={stateRef.current.cryptosLoading}
-              userPagesLoading={stateRef.current.userPagesLoading}
-            />
-            <LoginForm theme={stateRef.current.theme}
-                       close={closeLoginForm}
-                       opened={stateRef.current.loginFormOpened}
-                       authenticateSocialUser={authenticateSocialUser}
-                       authenticatingSocialUserAsync={stateRef.current.authenticatingSocialUserAsync}
-                       loginWithEmailPass={loginWithEmailPass}
-                       loggingInAsync={stateRef.current.loggingInAsync}
-                       verifyNewUser={verifyNewUser}
-                       loginEmail={stateRef.current.loginEmail}
-                       loginPass={stateRef.current.loginPass}
-                       setLoginEmail={(email) => setState({loginEmail: email})}
-                       setLoginPass={(pass) => setState({loginPass: pass})}
-                       setNewUserVerifCode={(code) => setState({newUserVerifCode: code})}
-                       newUserEmail={stateRef.current.newUserEmail}
-                       newUserPass={stateRef.current.newUserPass}
-                       newUserRegistered={stateRef.current.newUserRegistered}
-                       newUserVerified={stateRef.current.newUserVerified}
-                       loginEmailError={stateRef.current.loginEmailError}
-                       setLoginEmailError={(error) => setState({loginEmailError: error})}
-                       loginPassError={stateRef.current.loginPassError}
-                       setLoginPassError={(error) => setState({loginPassError: error})}
-                       showResetPasswordModal={() => {
-                         setState({
-                           loginFormOpened: false,
-                           resetPasswordFormOpened: true
-                         })
-                       }}
-                       loggedIn={stateRef.current.loggedInUser !== ''}
-            />
-            <RegistrationForm
-              theme={stateRef.current.theme}
-              loggedIn={stateRef.current.loggedInUser !== ''}
-              loginProvider={stateRef.current.loginProvider}
-              sendVerifCode={sendNewUserEmailVerifCode}
-              registering={stateRef.current.registeringUser}
-              logOut={logOut}
-              close={closeRegForm}
-              openLoginForm={openLoginForm}
-              opened={stateRef.current.regFormOpened}
-              authenticateSocialUser={authenticateSocialUser}
-              authenticatingSocialUserAsync={stateRef.current.authenticatingSocialUserAsync}
-              email={stateRef.current.newUserEmail}
-              emailError={stateRef.current.newUserEmailError}
-              pass={stateRef.current.newUserPass}
-              setEmail={(e) => setState({newUserEmail: e.currentTarget.value.trim()})}
-              setPass={(e) => setState({newUserPass: e.currentTarget.value})}
-              setVerifCode={(e) => setState({newUserVerifCode: e.currentTarget.value.trim()})}
-              savePass={saveNewUserPass}
-              registered={stateRef.current.newUserRegistered}
-              verified={stateRef.current.newUserVerified}
-              verifCode={stateRef.current.newUserVerifCode}
-              verifError={stateRef.current.newUserVerifError}
-              passwordSet={stateRef.current.newUserPasswordSet}
-              setVerifError={(error) => setState({newUserVerifError: error})}
-              verify={verifyNewUser}
-              setEmailError={(error) => setState({newUserEmailError: error})}
-              cancelVerif={cancelNewUserVerif}
-              cancelReg={cancelUserReg}
-              verifyEmail={verifyNewUser}
-              setRegistered={(bool) => setState({newUserRegistered: bool})}
-              setVerified={(bool) => setState({newUserVerified: bool})}
-              setLoginEmail={(email) => setState({loginEmail: email})}
-              offeredToLogin={stateRef.current.regUserOfferedToLogin}
-              deverify={deverifyNewAccount}
-              socialUserRegistered={stateRef.current.socialUserRegistered}
-              forgetSocialUserRegistered={() => setState({socialUserRegistered: false})}
-            />
-            <ConfirmModal shown={stateRef.current.confirmModalShown} text={stateRef.current.confirmModalText}
-                          action={stateRef.current.confirmModalAction} theme={stateRef.current.theme} close={() => {
-              setState({confirmModalShown: false});
-            }}/>
-            <ChangePasswordModal
-              theme={stateRef.current.theme}
-              shown={stateRef.current.changePasswordModalShown}
-              loggedIn={stateRef.current.loggedInUser !== ''}
-              loginProvider={stateRef.current.loginProvider}
-              close={() => {
-                setState({changePasswordModalShown: false})
-              }}
-              save={saveNewPassword}
-              error={stateRef.current.changePasswordError}
-              clearError={clearChangePasswordError}
-              changing={stateRef.current.passwordChanging}
-              changed={stateRef.current.passwordChanged}
-              forgetPasswordWasChanged={forgetPasswordWasChanged}
-            />
-            <ChangeEmailModal
-              theme={stateRef.current.theme}
-              shown={stateRef.current.changeEmailModalShown}
-              loggedIn={stateRef.current.loggedInUser !== ''}
-              loginProvider={stateRef.current.loginProvider}
-              close={() => {
-                setState({changeEmailModalShown: false})
-              }}
-              saveNewEmail={saveNewEmail}
-              error={stateRef.current.changeEmailError}
-              clearError={() => setState({changeEmailError: ''})}
-              currEmailError={stateRef.current.changeEmailCurrEmailError}
-              clearCurrEmailError={() => setState({changeEmailCurrEmailError: ''})}
-              newEmailError={stateRef.current.changeEmailNewEmailError}
-              clearNewEmailError={() => setState({changeEmailNewEmailError: ''})}
-              passwordError={stateRef.current.changeEmailPasswordError}
-              clearPasswordError={() => setState({changeEmailPasswordError: ''})}
-              emailChanged={stateRef.current.emailChanged}
-              forgetEmailWasChanged={forgetEmailWasChanged}
-              changingEmail={stateRef.current.changingEmail}
-            />
-            <ResetPasswordModal theme={stateRef.current.theme}
-                                shown={stateRef.current.resetPasswordFormOpened}
-                                email={stateRef.current.loginEmail}
-                                setEmail={(email) => setState({loginEmail: email})}
-                                emailError={stateRef.current.resetPassEmailError}
-                                passwordReset={stateRef.current.passwordReset}
-                                forgetPasswordWasReset={forgetPasswordWasReset}
-                                clearPasswordError={clearResetPassPasswordError}
-                                clearEmailError={clearResetPassEmailError}
-                                close={() => {
-                                  setState({resetPasswordFormOpened: false})
-                                  if (stateRef.current.resetPassCodeVerifiedFor !== '') {
-                                    setState({
-                                      resetPassCodeVerifiedFor: '',
-                                      resetPassVerifCode: ''
-                                    })
-                                  }
-                                }}
-                                verifCodeError={stateRef.current.resetPassVerifCodeError}
-                                clearVerifCodeError={clearResetPassVerifCodeError}
-                                verifEmailSentTo={stateRef.current.resetPassVerifEmailSentTo}
-                                codeVerifiedFor={stateRef.current.resetPassCodeVerifiedFor}
-                                verifyEmailAndSendVerifCode={verifyEmailAndSendVerifCodeForPassReset}
-                                verifyCode={verifyCodeForPasswordReset}
-                                resetPasswordAndLogin={resetPasswordAndLogin}
-                                verifCode={stateRef.current.resetPassVerifCode}
-                                setVerifCode={(code) => setState({resetPassVerifCode: code})}
-                                requestingCode={stateRef.current.requestingPasswordResetCode}
-                                verifyingCode={stateRef.current.verifyingCodeForPassResetAsync}
-                                requestingPassword={stateRef.current.resettingPassword}
-            />
-            <DeleteAccountModal
-              confirmModal={confirmModal}
-              deleteAccount={deleteAccount}
-              theme={stateRef.current.theme}
-              shown={stateRef.current.deleteAccountModalShown}
-              close={() => setState({
-                deleteAccountModalShown: false,
-                accountDeleted: false
-              })}
-              deletingAccount={stateRef.current.deletingAccount}
-              loggedInUser={stateRef.current.loggedInUser}
-              deleted={stateRef.current.accountDeleted}
-              loginProvider={stateRef.current.loginProvider}
-            />
-            <SavePageModal
-              theme={stateRef.current.theme}
-              opened={stateRef.current.savePageModalOpened}
-              close={() => setState({savePageModalOpened: false, savePageIntent: false})}
-              saving={stateRef.current.savingPage}
-              save={saveOpenedDraftPage}
-              setTitle={(e) => setState({newPageTitle: e.currentTarget.value})}
-              setSlug={(e) => setState({
-                newPageSlug: e.currentTarget.value.replace(/[^a-zA-Z0-9\-_]/, ''),
-                slugBeingSavedAlreadyExists: false
-              })}
-              title={stateRef.current.newPageTitle}
-              slug={stateRef.current.newPageSlug}
-              slugAlreadyExists={stateRef.current.slugBeingSavedAlreadyExists}
-            />
-            {body}
-          </main>
-          <Footer theme={stateRef.current.theme} navigate={propsRef.current.navigate}/>
-        </div>
-      </ThemeProvider>
+  let body;
+  if (propsRef.current.body === 'cryptos') {
+    body = <Cryptos/>
+  } else if (propsRef.current.body === 'userPages' && stateRef.current.loggedInUser !== '') {
+    body = (
+      <UserPages
+        getUserPages={getUserPages}
+        pages={stateRef.current.userPages}
+        setPages={(pages) => setState({userPages: pages})}
+        slugBeingSavedAlreadyExists={stateRef.current.slugBeingSavedAlreadyExists}
+        newPageTitle={stateRef.current.newPageTitle}
+        newPageSlug={stateRef.current.newPageSlug}
+        setNewPageTitle={(e) => setState({newPageTitle: e.currentTarget.value})}
+        setNewPageSlug={(e) => setState({
+          newPageSlug: e.currentTarget.value.replace(/[^a-zA-Z0-9\-_]/, ''),
+          slugBeingSavedAlreadyExists: false
+        })}
+        clearNewPageFlds={() => {
+          setState({newPageTitle: '', newPageSlug: ''})
+        }}
+        savePage={saveNewEmptyPage}
+        deleteUserPage={deleteUserPage}
+        pageBeingDeleted={stateRef.current.userPageBeingDeleted}
+        deleteDraftPage={deleteDraftPage}
+        newUserPageSlugIsValid={newUserPageSlugIsValid}
+        confirmModal={confirmModal}
+        emptyCryptos={() => setState({cryptos: []})}
+        savingPage={stateRef.current.savingPage}
+      />
     )
+  } else if (propsRef.current.body === 'home') {
+    body = <Home/>
+  } else if (propsRef.current.body === 'privacy') {
+    body = <Privacy/>
+  } else if (propsRef.current.body === 'about') {
+    body = <About/>;
+  }
+
+  return (
+    <BootstrapThemeProvider
+      breakpoints={['xxl', 'xl', 'lg', 'md', 'sm', 'xs', 'xxs', 'xxxs', 'xxxxs']}
+      minBreakpoint="xxxxs"
+    >
+      <ThemeContext.Provider value={themeValue}>
+        <SessionContext.Provider value={sessionValue}>
+          <PageContext.Provider value={pageValue}>
+            <div className={`${stateRef.current.theme}-theme d-flex flex-column h-100`}>
+              <main className={`flex-shrink-0`}>
+                <Header/>
+                <LoginForm
+                  close={closeLoginForm}
+                  opened={stateRef.current.loginFormOpened}
+                  authenticateSocialUser={authenticateSocialUser}
+                  authenticatingSocialUserAsync={stateRef.current.authenticatingSocialUserAsync}
+                  loginWithEmailPass={loginWithEmailPass}
+                  loggingInAsync={stateRef.current.loggingInAsync}
+                  verifyNewUser={verifyNewUser}
+                  loginEmail={stateRef.current.loginEmail}
+                  loginPass={stateRef.current.loginPass}
+                  setLoginEmail={(email) => setState({loginEmail: email})}
+                  setLoginPass={(pass) => setState({loginPass: pass})}
+                  setNewUserVerifCode={(code) => setState({newUserVerifCode: code})}
+                  newUserEmail={stateRef.current.newUserEmail}
+                  newUserPass={stateRef.current.newUserPass}
+                  newUserRegistered={stateRef.current.newUserRegistered}
+                  newUserVerified={stateRef.current.newUserVerified}
+                  loginEmailError={stateRef.current.loginEmailError}
+                  setLoginEmailError={(error) => setState({loginEmailError: error})}
+                  loginPassError={stateRef.current.loginPassError}
+                  setLoginPassError={(error) => setState({loginPassError: error})}
+                  showResetPasswordModal={() => {
+                    setState({
+                      loginFormOpened: false,
+                      resetPasswordFormOpened: true
+                    })
+                  }}
+                />
+                <RegistrationForm
+                  sendVerifCode={sendNewUserEmailVerifCode}
+                  registering={stateRef.current.registeringUser}
+                  close={closeRegForm}
+                  openLoginForm={openLoginForm}
+                  opened={stateRef.current.regFormOpened}
+                  authenticateSocialUser={authenticateSocialUser}
+                  authenticatingSocialUserAsync={stateRef.current.authenticatingSocialUserAsync}
+                  email={stateRef.current.newUserEmail}
+                  emailError={stateRef.current.newUserEmailError}
+                  pass={stateRef.current.newUserPass}
+                  setEmail={(e) => setState({newUserEmail: e.currentTarget.value.trim()})}
+                  setPass={(e) => setState({newUserPass: e.currentTarget.value})}
+                  setVerifCode={(e) => setState({newUserVerifCode: e.currentTarget.value.trim()})}
+                  savePass={saveNewUserPass}
+                  registered={stateRef.current.newUserRegistered}
+                  verified={stateRef.current.newUserVerified}
+                  verifCode={stateRef.current.newUserVerifCode}
+                  verifError={stateRef.current.newUserVerifError}
+                  passwordSet={stateRef.current.newUserPasswordSet}
+                  setVerifError={(error) => setState({newUserVerifError: error})}
+                  verify={verifyNewUser}
+                  setEmailError={(error) => setState({newUserEmailError: error})}
+                  cancelVerif={cancelNewUserVerif}
+                  cancelReg={cancelUserReg}
+                  verifyEmail={verifyNewUser}
+                  setRegistered={(bool) => setState({newUserRegistered: bool})}
+                  setVerified={(bool) => setState({newUserVerified: bool})}
+                  setLoginEmail={(email) => setState({loginEmail: email})}
+                  offeredToLogin={stateRef.current.regUserOfferedToLogin}
+                  deverify={deverifyNewAccount}
+                  socialUserRegistered={stateRef.current.socialUserRegistered}
+                  forgetSocialUserRegistered={() => setState({socialUserRegistered: false})}
+                />
+                <ConfirmModal shown={stateRef.current.confirmModalShown} text={stateRef.current.confirmModalText}
+                              action={stateRef.current.confirmModalAction} close={() => {
+                  setState({confirmModalShown: false});
+                }}/>
+                <ChangePasswordModal
+                  shown={stateRef.current.changePasswordModalShown}
+                  close={() => {
+                    setState({changePasswordModalShown: false})
+                  }}
+                  save={saveNewPassword}
+                  error={stateRef.current.changePasswordError}
+                  clearError={clearChangePasswordError}
+                  changing={stateRef.current.passwordChanging}
+                  changed={stateRef.current.passwordChanged}
+                  forgetPasswordWasChanged={forgetPasswordWasChanged}
+                />
+                <ChangeEmailModal
+                  shown={stateRef.current.changeEmailModalShown}
+                  close={() => {
+                    setState({changeEmailModalShown: false})
+                  }}
+                  saveNewEmail={saveNewEmail}
+                  error={stateRef.current.changeEmailError}
+                  clearError={() => setState({changeEmailError: ''})}
+                  currEmailError={stateRef.current.changeEmailCurrEmailError}
+                  clearCurrEmailError={() => setState({changeEmailCurrEmailError: ''})}
+                  newEmailError={stateRef.current.changeEmailNewEmailError}
+                  clearNewEmailError={() => setState({changeEmailNewEmailError: ''})}
+                  passwordError={stateRef.current.changeEmailPasswordError}
+                  clearPasswordError={() => setState({changeEmailPasswordError: ''})}
+                  emailChanged={stateRef.current.emailChanged}
+                  forgetEmailWasChanged={forgetEmailWasChanged}
+                  changingEmail={stateRef.current.changingEmail}
+                />
+                <ResetPasswordModal
+                  shown={stateRef.current.resetPasswordFormOpened}
+                  email={stateRef.current.loginEmail}
+                  setEmail={(email) => setState({loginEmail: email})}
+                  emailError={stateRef.current.resetPassEmailError}
+                  passwordReset={stateRef.current.passwordReset}
+                  forgetPasswordWasReset={forgetPasswordWasReset}
+                  clearPasswordError={clearResetPassPasswordError}
+                  clearEmailError={clearResetPassEmailError}
+                  close={() => {
+                    setState({resetPasswordFormOpened: false})
+                    if (stateRef.current.resetPassCodeVerifiedFor !== '') {
+                      setState({
+                        resetPassCodeVerifiedFor: '',
+                        resetPassVerifCode: ''
+                      })
+                    }
+                  }}
+                  verifCodeError={stateRef.current.resetPassVerifCodeError}
+                  clearVerifCodeError={clearResetPassVerifCodeError}
+                  verifEmailSentTo={stateRef.current.resetPassVerifEmailSentTo}
+                  codeVerifiedFor={stateRef.current.resetPassCodeVerifiedFor}
+                  verifyEmailAndSendVerifCode={verifyEmailAndSendVerifCodeForPassReset}
+                  verifyCode={verifyCodeForPasswordReset}
+                  resetPasswordAndLogin={resetPasswordAndLogin}
+                  verifCode={stateRef.current.resetPassVerifCode}
+                  setVerifCode={(code) => setState({resetPassVerifCode: code})}
+                  requestingCode={stateRef.current.requestingPasswordResetCode}
+                  verifyingCode={stateRef.current.verifyingCodeForPassResetAsync}
+                  requestingPassword={stateRef.current.resettingPassword}
+                />
+                <DeleteAccountModal
+                  confirmModal={confirmModal}
+                  deleteAccount={deleteAccount}
+                  shown={stateRef.current.deleteAccountModalShown}
+                  close={() => setState({
+                    deleteAccountModalShown: false,
+                    accountDeleted: false
+                  })}
+                  deletingAccount={stateRef.current.deletingAccount}
+                  deleted={stateRef.current.accountDeleted}
+                />
+                <SavePageModal
+                  opened={stateRef.current.savePageModalOpened}
+                  close={() => setState({savePageModalOpened: false, savePageIntent: false})}
+                  saving={stateRef.current.savingPage}
+                  save={saveOpenedDraftPage}
+                  setTitle={(e) => setState({newPageTitle: e.currentTarget.value})}
+                  setSlug={(e) => setState({
+                    newPageSlug: e.currentTarget.value.replace(/[^a-zA-Z0-9\-_]/, ''),
+                    slugBeingSavedAlreadyExists: false
+                  })}
+                  title={stateRef.current.newPageTitle}
+                  slug={stateRef.current.newPageSlug}
+                  slugAlreadyExists={stateRef.current.slugBeingSavedAlreadyExists}
+                />
+                {body}
+              </main>
+              <Footer/>
+            </div>
+          </PageContext.Provider>
+        </SessionContext.Provider>
+      </ThemeContext.Provider>
+    </BootstrapThemeProvider>
+  )
 }
 
 export default App;
