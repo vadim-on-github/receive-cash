@@ -69,6 +69,17 @@ try {
     $output->password_set = true;
     if (verify_user_password($conn, $emailHash, $user, $pass)) {
       lockout_reset($conn, $emailHash, $user);
+      // a successful login proves ownership, so a pending reset code is no
+      // longer needed - drop it, but only write when one is actually pending
+      // (logins are far more frequent than resets)
+      if ((string)($user['pass_reset_code'] ?? '') !== '') {
+        db_query(
+          $conn,
+          "UPDATE users SET pass_reset_code = '', pass_reset_code_expires_at = NULL WHERE email = ?",
+          's',
+          [$emailHash]
+        );
+      }
       $output->pass_correct = true;
       $output->uid = $emailHash;
       $output->token = create_custom_token($emailHash);

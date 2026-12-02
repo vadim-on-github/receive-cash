@@ -24,6 +24,7 @@ require_once 'env.php';
 require_once 'db.php';
 require_once 'passwords.php';
 require_once 'sendEmail.php';
+require_once 'cleanup_stale_accounts.php';
 
 $output = new stdClass();
 
@@ -66,6 +67,7 @@ function getVerifCode($num_of_chars)
 
 try {
     $conn = db_connect();
+    cleanup_stale_accounts($conn);
     $email_hash = md5($email);
     $result = db_query($conn, 'SELECT * FROM users WHERE email = ?', 's', [$email_hash])->get_result();
     $rows_num = $result->num_rows;

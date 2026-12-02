@@ -45,10 +45,13 @@ try {
     // dual-path check: modern password_hash or legacy md5 (permanent) - see passwords.php
     if (verify_user_password($conn, $uid, $user, $currPass)) {
       $newPass = (string)($_POST['newPass'] ?? '');
-      // password = NULL only matters for legacy md5 rows (column retirement)
+      // password = NULL only matters for legacy md5 rows (column retirement);
+      // clearing any pending reset code means a password change also revokes
+      // outstanding reset tokens - an unused code must not outlive the
+      // password it could override
       db_query(
         $conn,
-        'UPDATE users SET password_hash = ?, password = NULL WHERE email = ?',
+        "UPDATE users SET password_hash = ?, password = NULL, pass_reset_code = '', pass_reset_code_expires_at = NULL WHERE email = ?",
         'ss',
         [new_password_hash($newPass), $uid]
       );

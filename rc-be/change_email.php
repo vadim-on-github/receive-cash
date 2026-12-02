@@ -58,7 +58,16 @@ try {
   }
   //✅️
 
-  db_query($conn, 'UPDATE users SET email = ? WHERE email = ?', 'ss', [$newEmailHash, $currEmailHash]);
+  // switch the email hash and drop pending codes in the same write: a code
+  // emailed to the old address must not stay valid for the account under its
+  // new one (verif_code is cleared defensively - a passwordless row can never
+  // reach this endpoint)
+  db_query(
+    $conn,
+    "UPDATE users SET email = ?, verif_code = '', verif_code_expires_at = NULL, pass_reset_code = '', pass_reset_code_expires_at = NULL WHERE email = ?",
+    'ss',
+    [$newEmailHash, $currEmailHash]
+  );
   $email_sent = send_email(
     'Email changed - Receive.cash',
     "Your account's email address has been changed to " . $_POST['newEmail'],
