@@ -29,32 +29,48 @@ if (!isset($email) && !isset($verif_code)) {
 }
 
 require_once 'env.php';
+require_once 'db.php';
+require_once 'ipratelimit.php';
 require_once 'sendEmail.php';
-global $db_host, $db_user, $db_pass, $db_name;
 
 $output = new stdClass();
 
+try {
+  $conn = db_connect();
 
-$conn = mysqli_connect($db_host, $db_user, $db_pass, $db_name);
-
-if (!$conn) {
-  $output->mysql_error = 'Could not Connect MySql Server:' . mysqli_error($conn);
-}
-
-$emailToken = md5($email);
-$result = mysqli_query($conn, "SELECT * FROM users WHERE email='$emailToken'");
-$rows_num = mysqli_num_rows($result);
-
-if ($rows_num === 1) {
-  $output->user_found = true;
-  $user = mysqli_fetch_assoc($result);
-  if ($user['pass_reset_code'] === $verif_code) {
-    $output->verif_code_correct = true;
-  } else {
-    $output->verif_code_correct = false;
+  // per-IP backstop on the code verification endpoints
+  $ipBlockedFor = ip_rate_limit('verify');
+  if ($ipBlockedFor > 0) {
+    http_response_code(429);
+    echo json_encode(throttle_response($ipBlockedFor, 'Too many attempts.'));
+    return;
   }
-} else {
-  $output->user_found = false;
+
+  $emailToken = md5($email);
+  $result = db_query(
+    $conn,
+    "SELECT *, (pass_reset_code_expires_at IS NOT NULL AND pass_reset_code_expires_at > NOW()) AS code_fresh
+     FROM users WHERE email = ?",
+    's',
+    [$emailToken]
+  )->get_result();
+  $rows_num = $result->num_rows;
+
+  if ($rows_num === 1) {
+    $output->user_found = true;
+    $user = $result->fetch_assoc();
+    $storedCode = (string)($user['pass_reset_code'] ?? '');
+    if ($storedCode !== '' && hash_equals($storedCode, (string)$verif_code) && !empty($user['code_fresh'])) {
+      $output->verif_code_correct = true;
+    } else {
+      $output->verif_code_correct = false;
+    }
+  } else {
+    $output->user_found = false;
+  }
+} catch (Throwable $e) {
+  http_response_code(500);
+  $output->error = 'Internal server error';
 }
 
 echo json_encode($output);

@@ -10,7 +10,9 @@ import {
   setLoginPassError,
 } from '../../state/auth';
 import {closeLoginForm, showResetPasswordModal} from '../../state/ui';
+import {formatWaitSeconds} from '../../state/utils';
 import {useAppSelector} from "../../state/hooks";
+import {useEffect, useState} from "react";
 import type {FormEvent, KeyboardEvent} from 'react';
 
 function LoginForm() {
@@ -18,9 +20,28 @@ function LoginForm() {
     const opened = useAppSelector((state) => state.ui.loginFormOpened);
     const {
       loginEmail, loginPass, loginEmailError, loginPassError, loggingInAsync,
-      authenticatingSocialUserAsync,
+      loginLockoutUntil, authenticatingSocialUserAsync,
     } = useAppSelector((state) => state.account);
     const loggedIn = useAppSelector((state) => state.account.loggedInUser !== '');
+
+    // live lockout countdown: ticks every second, computed from the absolute
+    // retryAt timestamp so a skewed device clock cannot make it drift
+    const [, forceTick] = useState(0);
+    useEffect(() => {
+        if (!loginLockoutUntil) {
+            return;
+        }
+        const interval = setInterval(() => forceTick((n) => n + 1), 1000);
+        return () => clearInterval(interval);
+    }, [loginLockoutUntil]);
+    const lockoutSecondsLeft = loginLockoutUntil
+      ? Math.max(0, Math.ceil((Date.parse(loginLockoutUntil) - Date.now()) / 1000))
+      : 0;
+    const lockoutMessage = loginLockoutUntil
+      ? lockoutSecondsLeft > 0
+        ? `Too many login attempts. Please try again in ${formatWaitSeconds(lockoutSecondsLeft)}`
+        : 'You can try again now'
+      : '';
 
     const handleLoginEmailInput = (e: FormEvent<HTMLInputElement>) => {
         setLoginEmail(e.currentTarget.value.trim());
@@ -74,7 +95,7 @@ function LoginForm() {
                             autoFocus={loginEmail !== ''}
                         />
                         <Form.Text className={'text-danger text-input-error d-block'}>
-                            {loginPassError}
+                            {loginLockoutUntil ? lockoutMessage : loginPassError}
                         </Form.Text>
                         <div className={'mt-3 d-flex'}>
                             <Button

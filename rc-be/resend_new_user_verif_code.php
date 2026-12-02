@@ -15,34 +15,24 @@ if (!$email) {
 }
 
 require_once 'env.php';
+require_once 'db.php';
 require_once 'sendEmail.php';
-global $db_host, $db_user, $db_pass, $db_name;
 
 $output = new stdClass();
-
-$conn = mysqli_connect($db_host, $db_user, $db_pass, $db_name);
-
-if (!$conn) {
-  $output->mysql_error = 'Could not Connect MySql Server:' . mysqli_error($conn);
-}
-
-$email_hash = md5($email);
-$result = mysqli_query($conn, "SELECT * FROM users WHERE email='$email_hash'");
-$rows_num = mysqli_num_rows($result);
 
 function getVerifCode($num_of_chars)
 {
   $chars = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   $codeGood = true;
-  
+
   do {
     $randomStr = '';
-    
+
     for ($i = 0; $i < $num_of_chars; $i++) {
       $index = rand(0, strlen($chars) - 1);
       $randomStr .= $chars[$index];
     }
-    
+
     if (strpos($randomStr, '666') !== false) {
       $codeGood = false;
     } elseif (strpos($randomStr, '999') !== false) {
@@ -63,23 +53,35 @@ function getVerifCode($num_of_chars)
       $codeGood = false;
     }
   } while (!$codeGood);
-  
+
   return $randomStr;
 }
 
-if ($rows_num > 0) {
-  $verif_code = getVerifCode(5);
-  $query = mysqli_query($conn, "UPDATE users SET verif_code='$verif_code' WHERE email='$email_hash'");
-  if ($mysql_error = mysqli_error($conn)) {
-    $output->mysql_error = $mysql_error;
+try {
+  $conn = db_connect();
+  $email_hash = md5($email);
+  $result = db_query($conn, 'SELECT * FROM users WHERE email = ?', 's', [$email_hash])->get_result();
+  $rows_num = $result->num_rows;
+
+  if ($rows_num > 0) {
+    $verif_code = getVerifCode(5);
+    db_query(
+      $conn,
+      "UPDATE users SET verif_code = ?, verif_code_expires_at = NOW() + INTERVAL 10 MINUTE WHERE email = ?",
+      'ss',
+      [$verif_code, $email_hash]
+    );
+    $email_sent = send_email('Email verification - Receive.cash', 'Enter this code during registration:<br /><br /><strong>' . $verif_code . '</strong>', $email);
+    if ($email_sent !== true) {
+      $output->email_error = $email_sent;
+    }
+    $output->verif_code_resent = true;
+  } else {
+    $output->user_not_found = true;
   }
-  $email_sent = send_email('Email verification - Receive.cash', 'Enter this code during registration:<br /><br /><strong>' . $verif_code . '</strong>', $email);
-  if ($email_sent !== true) {
-    $output->email_error = $email_sent;
-  }
-  $output->verif_code_resent = true;
-} else {
-  $output->user_not_found = true;
+} catch (Throwable $e) {
+  http_response_code(500);
+  $output->error = 'Internal server error';
 }
 
 echo json_encode($output);

@@ -89,6 +89,7 @@ export async function saveNewUserPass() {
         data: {
           email: getState().account.newUserEmail,
           pass: getState().account.newUserPass,
+          verifCode: getState().account.newUserVerifCode,
         },
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
@@ -171,6 +172,7 @@ export async function setNewUserPass() {
         data: {
           email: getState().account.newUserEmail,
           pass: getState().account.newUserPass,
+          verifCode: getState().account.newUserVerifCode,
         },
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',

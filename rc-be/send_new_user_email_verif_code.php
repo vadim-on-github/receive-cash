@@ -21,20 +21,11 @@ if (!$email) {
 }
 
 require_once 'env.php';
+require_once 'db.php';
+require_once 'passwords.php';
 require_once 'sendEmail.php';
-global $db_host, $db_user, $db_pass, $db_name;
 
 $output = new stdClass();
-
-$conn = mysqli_connect($db_host, $db_user, $db_pass, $db_name);
-
-if (!$conn) {
-    $output->mysql_error = 'Could not Connect MySql Server:' . mysqli_error($conn);
-}
-
-$email_hash = md5($email);
-$result = mysqli_query($conn, "SELECT * FROM users WHERE email='$email_hash'");
-$rows_num = mysqli_num_rows($result);
 
 function getVerifCode($num_of_chars)
 {
@@ -73,13 +64,21 @@ function getVerifCode($num_of_chars)
     return $randomStr;
 }
 
-$verif_code = getVerifCode(5);
+try {
+    $conn = db_connect();
+    $email_hash = md5($email);
+    $result = db_query($conn, 'SELECT * FROM users WHERE email = ?', 's', [$email_hash])->get_result();
+    $rows_num = $result->num_rows;
 
-if ($rows_num === 0) {
-    $query = mysqli_query($conn, "INSERT INTO users(email, verif_code) VALUES('$email_hash', '$verif_code')");
-    if ($mysql_error = mysqli_error($conn)) {
-        $output->mysql_error = $mysql_error;
-    } else {
+    $verif_code = getVerifCode(5);
+
+    if ($rows_num === 0) {
+        db_query(
+            $conn,
+            "INSERT INTO users(email, verif_code, verif_code_expires_at) VALUES(?, ?, NOW() + INTERVAL 10 MINUTE)",
+            'ss',
+            [$email_hash, $verif_code]
+        );
         $output->user_created = true;
         $email_sent = send_email('Email verification - Receive.cash', 'Enter this code during registration:<br /><br /><strong>' . $verif_code . '</strong>', $email);
         if ($email_sent) {
@@ -87,28 +86,32 @@ if ($rows_num === 0) {
         } else {
             $output->email_error = $email_sent;
         }
-    }
-} else {
-    $user = mysqli_fetch_assoc($result);
-    $output->password_set = $user['password'] !== null;
+    } else {
+        $user = $result->fetch_assoc();
+        $output->password_set = user_has_password($user); // covers both hash generations (legacy md5 rows count)
 
-    if (!$output->password_set) {
-        $query = mysqli_query($conn, "UPDATE users SET verif_code='$verif_code' WHERE email='$email_hash'");
-        if ($mysql_error = mysqli_error($conn)) {
-            $output->mysql_error = $mysql_error;
-        } else {
+        if (!$output->password_set) {
+            db_query(
+                $conn,
+                "UPDATE users SET verif_code = ?, verif_code_expires_at = NOW() + INTERVAL 10 MINUTE WHERE email = ?",
+                'ss',
+                [$verif_code, $email_hash]
+            );
             $output->user_already_present = true;
-        }
 
-        $email_sent = send_email('Email verification - Receive.cash', 'Enter this code during registration:<br /><br /><strong>' . $verif_code . '</strong>', $email);
-        if ($email_sent) {
-            $output->email_sent = true;
-        } else {
-            $output->email_error = $email_sent;
+            $email_sent = send_email('Email verification - Receive.cash', 'Enter this code during registration:<br /><br /><strong>' . $verif_code . '</strong>', $email);
+            if ($email_sent) {
+                $output->email_sent = true;
+            } else {
+                $output->email_error = $email_sent;
+            }
         }
     }
-}
 
-$output->registered = true;
+    $output->registered = true;
+} catch (Throwable $e) {
+    http_response_code(500);
+    $output->error = 'Internal server error';
+}
 
 echo json_encode($output);

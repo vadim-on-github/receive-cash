@@ -1,7 +1,11 @@
 <?php
+header('Content-Type: application/json');
 require_once 'env.php';
+require_once 'db.php';
+require_once 'passwords.php';
+require_once 'lockout.php';
+require_once 'ipratelimit.php';
 require_once 'googleToken.php';
-global $db_host, $db_user, $db_pass, $db_name;
 
 $post_body = file_get_contents("php://input");
 $post_data = explode('&', $post_body);
@@ -18,20 +22,49 @@ if (!$emailHash || !$pass) {
   return;
 }
 
-$conn = mysqli_connect($db_host, $db_user, $db_pass, $db_name);
 $output = new stdClass();
-if (!$conn) {
-  $output->mysql_error = 'Could not Connect MySql Server:' . mysqli_error($conn);
-}
-$passHash = md5($pass);
-$result = mysqli_query($conn, "SELECT * FROM users WHERE email='$emailHash' AND password='$passHash'");
-$rows_num = mysqli_num_rows($result);
-$user = mysqli_fetch_row($result);
-if ($rows_num > 0) {
-  $output->pass_correct = true;
-  $output->token = create_custom_token($emailHash);
-  
-} else {
-  $output->pass_correct = false;
+try {
+  $conn = db_connect();
+  // locked_now / lock_seconds are computed by MySQL so PHP and DB timezones cannot disagree
+  $result = db_query(
+    $conn,
+    "SELECT *, (lockedUntil IS NOT NULL AND lockedUntil > NOW()) AS locked_now,
+            TIMESTAMPDIFF(SECOND, NOW(), lockedUntil) AS lock_seconds
+     FROM users WHERE email = ?",
+    's',
+    [$emailHash]
+  )->get_result();
+  $user = $result->fetch_assoc();
+
+  // active per-account lock: 429 BEFORE any password hashing or comparison
+  $lockedResponse = lockout_active_response($user);
+  if ($lockedResponse !== null) {
+    http_response_code(429);
+    echo json_encode($lockedResponse);
+    return;
+  }
+
+  // per-IP backstop (well above the first lockout threshold)
+  $ipBlockedFor = ip_rate_limit('login');
+  if ($ipBlockedFor > 0) {
+    http_response_code(429);
+    echo json_encode(throttle_response($ipBlockedFor, 'Too many attempts.'));
+    return;
+  }
+
+  // dual-path check: modern password_hash or legacy md5 (permanent) - see passwords.php
+  if ($user !== null && verify_user_password($conn, $emailHash, $user, $pass)) {
+    lockout_reset($conn, $emailHash, $user);
+    $output->pass_correct = true;
+    $output->token = create_custom_token($emailHash);
+  } else {
+    if ($user !== null) {
+      lockout_register_failure($conn, $emailHash);
+    }
+    $output->pass_correct = false;
+  }
+} catch (Throwable $e) {
+  http_response_code(500);
+  $output->error = 'Internal server error';
 }
 echo json_encode($output);

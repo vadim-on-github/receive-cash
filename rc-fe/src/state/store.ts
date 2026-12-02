@@ -248,6 +248,8 @@ interface AccountState {
   loginEmailError: string;
   loginPassError: string;
   loggingInAsync: boolean;
+  /** absolute ISO timestamp until which the login form shows a lockout countdown; '' when none */
+  loginLockoutUntil: string;
   newUserEmail: string;
   newUserEmailError: string;
   newUserPass: string;
@@ -310,6 +312,7 @@ const accountSlice = createSlice({
     loginEmailError: '',
     loginPassError: '',
     loggingInAsync: false,
+    loginLockoutUntil: '',
     newUserEmail: '',
     newUserEmailError: '',
     newUserPass: '',
@@ -352,12 +355,16 @@ const accountSlice = createSlice({
       state.loggedInUser = '';
       state.loginProvider = '';
     },
-    loginStarted(state) { state.loggingInAsync = true; },
+    loginStarted(state) {
+      state.loggingInAsync = true;
+      state.loginLockoutUntil = '';
+    },
     loginFinished(state) { state.loggingInAsync = false; },
     loginEmailSet(state, {payload}: PayloadAction<string>) { state.loginEmail = payload; },
     loginPassSet(state, {payload}: PayloadAction<string>) { state.loginPass = payload; },
     loginEmailErrorSet(state, {payload}: PayloadAction<string>) { state.loginEmailError = payload; },
     loginPassErrorSet(state, {payload}: PayloadAction<string>) { state.loginPassError = payload; },
+    loginLockoutSet(state, {payload}: PayloadAction<string>) { state.loginLockoutUntil = payload; },
     loginOfferedRegistration(state, {payload}: PayloadAction<LoginOfferedRegistrationPayload>) {
       state.newUserRegistered = true;
       state.newUserVerified = false;

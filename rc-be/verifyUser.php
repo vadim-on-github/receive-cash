@@ -1,15 +1,12 @@
 <?php
+header('Content-Type: application/json');
 require_once 'env.php';
+require_once 'db.php';
+require_once 'ipratelimit.php';
 require_once 'sendEmail.php';
 require_once 'googleToken.php';
-global $db_host, $db_user, $db_pass, $db_name;
+
 $output = new stdClass();
-$conn = mysqli_connect($db_host, $db_user, $db_pass, $db_name);
-
-if (!$conn) {
-    $output->mysql_error = 'Could not Connect MySql Server:' . mysqli_error($conn);
-}
-
 $email = $_POST['email'];
 $verifCodeProvided = $_POST['verifCode'];
 
@@ -18,20 +15,42 @@ if (!$email || !$verifCodeProvided) {
     return;
 }
 
-$emailHash = md5($email);
-$result = mysqli_query($conn, "SELECT * FROM users WHERE email='$emailHash'");
-$rows_num = mysqli_num_rows($result);
-$user = mysqli_fetch_assoc($result);
-$verifCodeStored = $user['verif_code'];
-if ($rows_num > 0) {
-    if ($verifCodeStored === $verifCodeProvided) {
-        $output->verified = true;
-    } else {
-        $output->verified = false;
-        $output->verif_error = 'Wrong code';
+try {
+    $conn = db_connect();
+
+    // per-IP backstop on the code verification endpoints
+    $ipBlockedFor = ip_rate_limit('verify');
+    if ($ipBlockedFor > 0) {
+        http_response_code(429);
+        echo json_encode(throttle_response($ipBlockedFor, 'Too many attempts.'));
+        return;
     }
-} else {
-    $output->cannot_find_user_to_verify = true;
+
+    $emailHash = md5($email);
+    $result = db_query(
+        $conn,
+        "SELECT *, (verif_code_expires_at IS NOT NULL AND verif_code_expires_at > NOW()) AS code_fresh
+         FROM users WHERE email = ?",
+        's',
+        [$emailHash]
+    )->get_result();
+    $rows_num = $result->num_rows;
+    if ($rows_num > 0) {
+        $user = $result->fetch_assoc();
+        $verifCodeStored = (string)($user['verif_code'] ?? '');
+        $codeCorrect = $verifCodeStored !== '' && hash_equals($verifCodeStored, (string)$verifCodeProvided);
+        if ($codeCorrect && !empty($user['code_fresh'])) {
+            $output->verified = true;
+        } else {
+            $output->verified = false;
+            $output->verif_error = 'Wrong code';
+        }
+    } else {
+        $output->cannot_find_user_to_verify = true;
+    }
+} catch (Throwable $e) {
+    http_response_code(500);
+    $output->error = 'Internal server error';
 }
 
 echo json_encode($output);

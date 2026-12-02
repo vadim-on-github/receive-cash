@@ -1,4 +1,4 @@
-import {collection, deleteDoc, doc, getDocs, orderBy, query, setDoc, where, type WithFieldValue} from 'firebase/firestore';
+import {collection, deleteDoc, doc, getDoc, getDocs, orderBy, query, setDoc, where, type WithFieldValue} from 'firebase/firestore';
 import {db} from '../firebase-config';
 import {store, userPagesActions, pageActions, uiActions, LOGGING} from './store';
 import {saveCryptosToLocalStorage} from './cryptos';
@@ -249,14 +249,11 @@ export async function getUserPages() {
 }
 
 export async function newUserPageSlugIsValid(slug: string) {
-  const pages = await getDocs(collection(db, 'pages'));
-  let pageSlugAlreadyExists = false;
+  //single-doc read instead of a whole-collection scan - the security rules
+  //deny listing pages to anyone, while single page documents are public
+  const pageDoc = await getDoc(doc(db, 'pages', slug));
+  const pageSlugAlreadyExists = pageDoc.exists();
   let pageSlugIsReserved = false;
-  pages.forEach(page => {
-    if (slug === page.id) {
-      pageSlugAlreadyExists = true;
-    }
-  });
   if (RESERVED_PAGE_SLUGS.includes(slug)) {
     pageSlugIsReserved = true;
   }

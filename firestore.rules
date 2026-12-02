@@ -1,0 +1,24 @@
+rules_version = '2';
+
+// Owner-only model.
+//
+// `users`  - a document is readable and writable only by its own signed-in
+//            account; nobody can list the collection.
+// `pages`  - single documents are public by design (receiving addresses are
+//            meant to be shared by link), but enumerating the collection and
+//            mutating documents is reserved to the owner.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      allow get, create, update, delete: if request.auth.uid == uid;
+      allow list: if false;
+    }
+    match /pages/{slug} {
+      allow get: if true;                                     // pages are public by design
+      allow list: if request.auth.uid == resource.data.owner; // owner's own pages only; blocks collection dumps
+      allow create: if request.auth.uid == request.resource.data.owner;
+      allow update, delete: if request.auth.uid == resource.data.owner;
+    }
+  }
+}
+

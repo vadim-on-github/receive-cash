@@ -33,40 +33,52 @@ if (!isset($email) || !isset($verif_code) || !isset($newPass)) {
 }
 
 require_once 'env.php';
+require_once 'db.php';
+require_once 'passwords.php';
+require_once 'lockout.php';
 require_once 'sendEmail.php';
-global $db_host, $db_user, $db_pass, $db_name;
 
 $output = new stdClass();
 
+try {
+  $conn = db_connect();
+  $emailToken = md5($email);
+  $result = db_query(
+    $conn,
+    "SELECT *, (pass_reset_code_expires_at IS NOT NULL AND pass_reset_code_expires_at > NOW()) AS code_fresh
+     FROM users WHERE email = ?",
+    's',
+    [$emailToken]
+  )->get_result();
+  $rows_num = $result->num_rows;
 
-$conn = mysqli_connect($db_host, $db_user, $db_pass, $db_name);
-
-if (!$conn) {
-  $output->mysql_error = 'Could not Connect MySql Server:' . mysqli_error($conn);
-}
-
-$emailToken = md5($email);
-$result = mysqli_query($conn, "SELECT * FROM users WHERE email='$emailToken'");
-$rows_num = mysqli_num_rows($result);
-
-if ($rows_num === 1) {
-  $output->user_found = true;
-  $user = mysqli_fetch_assoc($result);
-  if ($user['pass_reset_code'] === $verif_code) {
-    $output->verif_code_correct = true;
-    $pass_token = md5($newPass);
-    $result = mysqli_query($conn, "UPDATE users SET password='$pass_token' WHERE email='$emailToken'");
-    if ($mysql_error = mysqli_error($conn)) {
-      $output->mysql_error = $mysql_error;
-      $output->password_reset = false;
-    } else {
+  if ($rows_num === 1) {
+    $output->user_found = true;
+    $user = $result->fetch_assoc();
+    $storedCode = (string)($user['pass_reset_code'] ?? '');
+    if ($storedCode !== '' && hash_equals($storedCode, (string)$verif_code) && !empty($user['code_fresh'])) {
+      $output->verif_code_correct = true;
+      $pass_hash = new_password_hash($newPass);
+      // single use: set the password and clear the reset code in the same write;
+      // password = NULL only matters for legacy md5 rows (column retirement)
+      db_query(
+        $conn,
+        "UPDATE users SET password_hash = ?, password = NULL, pass_reset_code = '', pass_reset_code_expires_at = NULL WHERE email = ?",
+        'ss',
+        [$pass_hash, $emailToken]
+      );
       $output->password_reset = true;
+      // a successful reset resets the lockout counters
+      lockout_reset($conn, $emailToken, $user);
+    } else {
+      $output->verif_code_correct = false;
     }
   } else {
-    $output->verif_code_correct = false;
+    $output->user_found = false;
   }
-} else {
-  $output->user_found = false;
+} catch (Throwable $e) {
+  http_response_code(500);
+  $output->error = 'Internal server error';
 }
 
 echo json_encode($output);

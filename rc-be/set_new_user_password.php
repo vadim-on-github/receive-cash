@@ -1,33 +1,50 @@
 <?php
+header('Content-Type: application/json');
 require_once 'env.php';
+require_once 'db.php';
+require_once 'passwords.php';
 require_once 'sendEmail.php';
 require_once 'googleToken.php';
-global $db_host, $db_user, $db_pass, $db_name;
 
 $email = $_POST['email'];
 $password = $_POST['pass'];
+$verifCode = $_POST['verifCode'];
 
-if (!$email || !$password) {
-    echo 'No email or password provided';
+if (!$email || !$password || !$verifCode) {
+    echo 'No email, password or verification code provided';
     return;
 }
 
-$conn = mysqli_connect($db_host, $db_user, $db_pass, $db_name);
 $output = new stdClass();
-if (!$conn) {
-    $output->mysql_error = 'Could not Connect MySql Server:' . mysqli_error($conn);
-}
-$emailHash = md5($email);
-$passHash = md5($password);
-$result = mysqli_query($conn, "SELECT * FROM users WHERE email='$emailHash'");
-$rows_num = mysqli_num_rows($result);
-$user = mysqli_fetch_assoc($result);
-if ($rows_num > 0) {
-    $output->verified = true;
-    $query = mysqli_query($conn, "UPDATE users SET password='$passHash' WHERE email='$emailHash'");
-    if ($mysql_error = mysqli_error($conn)) {
-        $output->mysql_error = $mysql_error;
-    } else {
+try {
+    $conn = db_connect();
+    $emailHash = md5($email);
+    // only rows with no password in EITHER column are eligible (signup flow) -
+    // the second NULL is the legacy-migration guard: an upgraded account has
+    // password IS NULL but password_hash set, and must not be treated as new;
+    // the freshness flag is computed by MySQL so PHP and DB timezones cannot disagree
+    $result = db_query(
+        $conn,
+        "SELECT *, (verif_code_expires_at IS NOT NULL AND verif_code_expires_at > NOW()) AS code_fresh
+         FROM users WHERE email = ? AND password IS NULL AND password_hash IS NULL",
+        's',
+        [$emailHash]
+    )->get_result();
+    $rows_num = $result->num_rows;
+    $user = $result->fetch_assoc();
+    $verifCodeStored = (string)($user['verif_code'] ?? '');
+    $codeCorrect = $verifCodeStored !== '' && hash_equals($verifCodeStored, (string)$verifCode);
+
+    if ($rows_num === 1 && !empty($user['code_fresh']) && $codeCorrect) {
+        // single use: set the password and clear the code in the same write;
+        // password = NULL only matters for legacy md5 rows (column retirement)
+        db_query(
+            $conn,
+            "UPDATE users SET password_hash = ?, password = NULL, verif_code = '', verif_code_expires_at = NULL WHERE email = ?",
+            'ss',
+            [new_password_hash($password), $emailHash]
+        );
+        $output->verified = true;
         $output->password_set = true;
         $output->uid = $emailHash;
         $output->firebase_token = create_custom_token($emailHash);
@@ -38,9 +55,16 @@ if ($rows_num > 0) {
         if ($email_sent !== true) {
             $output->email_error = $email_sent;
         }
+    } else {
+        // generic failure for unknown users, wrong/expired codes and accounts that
+        // already have a password - no distinctions that help an attacker
+        $output->verified = false;
+        $output->password_set = false;
+        $output->verif_error = 'Invalid or expired verification code';
     }
-} else {
-    $output->user_not_found = true;
+} catch (Throwable $e) {
+    http_response_code(500);
+    $output->error = 'Internal server error';
 }
 
 echo json_encode($output);

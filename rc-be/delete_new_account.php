@@ -1,35 +1,32 @@
 <?php
+header('Content-Type: application/json');
 require_once 'env.php';
-global $db_host, $db_user, $db_pass, $db_name;
-$conn = mysqli_connect($db_host, $db_user, $db_pass, $db_name);
+require_once 'db.php';
+
+if (!($_POST['email'] ?? '')) {
+  echo 'No email provided';
+  return;
+}
+
 $output = new stdClass();
-if (!$conn) {
-  $output->error = 'Could not Connect MySql Server:' . mysqli_error($conn);
-  echo json_encode($output);
-  return;
-}
-
-$email_hash = md5($_POST['email']);
-
-$query = mysqli_query($conn, "SELECT * FROM users WHERE email='{$email_hash}' AND password IS NULL");
-if ($mysql_error = mysqli_error($conn)) {
-  $output->error = $mysql_error;
-  echo json_encode($output);
-  return;
-}
-$user = mysqli_fetch_assoc($query);
-$userCount = mysqli_num_rows($query);
-if ($userCount) {
-  $query = mysqli_query($conn, "DELETE FROM users WHERE email='$email_hash' AND password IS NULL");
-  if ($mysql_error = mysqli_error($conn)) {
-    $output->error = $mysql_error;
-    echo json_encode($output);
-    return;
+try {
+  $conn = db_connect();
+  $email_hash = md5((string)$_POST['email']);
+  // password IS NULL AND password_hash IS NULL: only accounts that never had a
+  // password in either column may be deleted here (registration cancel); the
+  // second NULL is the legacy-migration guard - an upgraded account has
+  // password IS NULL but password_hash set and must not be deleted
+  $result = db_query($conn, 'SELECT * FROM users WHERE email = ? AND password IS NULL AND password_hash IS NULL', 's', [$email_hash])->get_result();
+  $userCount = $result->num_rows;
+  if ($userCount) {
+    db_query($conn, 'DELETE FROM users WHERE email = ? AND password IS NULL AND password_hash IS NULL', 's', [$email_hash]);
+    $output->deleted = true;
+  } else {
+    $output->user_not_found = true;
   }
-  
-  $output->deleted = true;
-} else {
-  $output->user_not_found = true;
+} catch (Throwable $e) {
+  http_response_code(500);
+  $output->error = 'Internal server error';
 }
 
 echo json_encode($output);

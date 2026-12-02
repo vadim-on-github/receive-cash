@@ -93,6 +93,13 @@ export interface LoginResponse {
   mysql_error?: string;
 }
 
+/** 429 throttle response (login lockout / per-IP backstop) */
+export interface ThrottleResponse {
+  error: string;
+  /** absolute ISO timestamp when the throttle lifts; the client counts down from it */
+  retryAt: string;
+}
+
 /** create_custom_token.php */
 export interface CustomTokenResponse {
   pass_correct?: boolean;
@@ -172,7 +179,6 @@ export interface SetNewUserPassResponse {
   /** Firebase custom token (used by setNewUserPass) */
   token?: string;
   verif_error?: string;
-  user_not_found?: boolean;
   email_error?: string;
   mysql_error?: string;
 }

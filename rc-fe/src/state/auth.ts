@@ -12,16 +12,15 @@ import {
   type User,
 } from 'firebase/auth';
 import axios from 'axios';
-import {collection, doc, getDocs, setDoc, writeBatch} from 'firebase/firestore';
+import {doc, getDoc, setDoc, writeBatch} from 'firebase/firestore';
 import {db} from '../firebase-config';
 import {store, accountActions, uiActions, pageActions, userPagesActions, LOGGING} from './store';
 import {validateEmail} from './utils';
 import {closeLoginForm, openRegForm} from './ui';
 import {getUserPages} from './pages';
 import {getNavigate} from './navigation';
-import type {DocumentData} from 'firebase/firestore';
 import type {AuthProvider} from 'firebase/auth';
-import type {LoginResponse, CustomTokenResponse, SocialProvider, AuthMethod, DeleteAccountResponse, DeleteNewAccountResponse} from '../types';
+import type {LoginResponse, ThrottleResponse, CustomTokenResponse, SocialProvider, AuthMethod, DeleteAccountResponse, DeleteNewAccountResponse} from '../types';
 
 const {dispatch, getState} = store;
 
@@ -40,8 +39,10 @@ export const setLoginPassError = (error: string) => dispatch(accountActions.logi
 
 export const setNewUserVerifCode = (code: string) => dispatch(accountActions.newUserVerifCodeSet(code));
 
-async function getUsers() {
-  return getDocs(collection(db, 'users'));
+// the security rules only allow reading the signed-in user's own document,
+// so a user lookup is a direct get - never a collection read
+async function getUser(uid: string) {
+  return getDoc(doc(db, 'users', uid));
 }
 
 export function authenticateSocialUser(options: AuthOptions) {
@@ -61,13 +62,8 @@ export function authenticateSocialUser(options: AuthOptions) {
       const uid = result.user.uid;
 
       //check if user is registered
-      getUsers().then(async (users) => {
-        let userIsNew = true;
-        users.docs.forEach(doc => {
-          if (doc.id === uid) {
-            userIsNew = false;
-          }
-        });
+      getUser(uid).then(async (userDoc) => {
+        const userIsNew = !userDoc.exists();
         if (userIsNew) {
           if (LOGGING) console.log('Registering a new user');
           await setDoc(doc(db, `users/${uid}`), {
@@ -102,17 +98,10 @@ export function authenticateSocialUser(options: AuthOptions) {
 
 export function loginHandler(uid: string, inBackground = false) {
   //check if user is registered
-  getUsers().then(users => {
-    let userFound = false;
-    let userData: DocumentData | undefined;
-    users.forEach(user => {
-      if (user.id === uid) {
-        userFound = true;
-        userData = user.data();
-        closeLoginForm();
-      }
-    });
-    if (userFound) {
+  getUser(uid).then(userDoc => {
+    const userData = userDoc.data();
+    if (userDoc.exists()) {
+      closeLoginForm();
       dispatch(accountActions.sessionStarted({uid, provider: userData!.loginProvider}));
       dispatch(accountActions.loginEmailSet(''));
       dispatch(accountActions.loginPassSet(''));
@@ -185,7 +174,21 @@ export async function loginWithEmailPass() {
   }
 
   dispatch(accountActions.loginStarted());
-  const loginResult = await login();
+  let loginResult: LoginResponse;
+  try {
+    loginResult = await login();
+  } catch (error) {
+    // 429 from the login lockout / per-IP backstop carries {error, retryAt};
+    // the login form renders a live countdown from the absolute timestamp
+    const throttle = (error as {response?: {data?: ThrottleResponse}} | undefined)?.response?.data;
+    if (throttle?.retryAt) {
+      dispatch(accountActions.loginLockoutSet(throttle.retryAt));
+    } else {
+      dispatch(accountActions.loginPassErrorSet('Something went wrong :('));
+    }
+    dispatch(accountActions.loginFinished());
+    return false;
+  }
   if (LOGGING) console.log(loginResult);
 
   dispatch(accountActions.loginEmailErrorSet(''));

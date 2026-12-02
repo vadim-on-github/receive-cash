@@ -124,13 +124,9 @@ export async function saveNewEmail(currEmail: string, newEmail: string, password
     const oldUid = getState().account.loggedInUser;
     const newUid = saveNewEmailResult.new_uid!;
 
-    //update user's document id in the users collection by deleting old and creating new
-    await setDoc(doc(db, `users/${newUid}`), {
-      loginProvider: 'email and password',
-    });
-    await deleteDoc(doc(db, `users/${oldUid}`));
-
-    //go thru all documents in pages collection and whichever has owner field === oldUid, change that document's owner
+    //reassign the pages' owner first - this is only allowed while still signed
+    //in as the old uid, because the rules require the caller to already be the
+    //document's owner
     const changePageOwners = () => {
       const promises: Promise<void>[] = [];
       getState().userPages.userPages.filter(page => {
@@ -142,6 +138,9 @@ export async function saveNewEmail(currEmail: string, newEmail: string, password
     };
     await changePageOwners();
 
+    //remove the old users document - allowed while signed in as the old uid
+    await deleteDoc(doc(db, `users/${oldUid}`));
+
     //re-login with old uid & so we could delete it in firebase (have to be recently logged in order to delete a uid)
     const auth = getAuth();
     await signOut(auth);
@@ -149,7 +148,12 @@ export async function saveNewEmail(currEmail: string, newEmail: string, password
     const user = auth.currentUser!;
     await deleteUser(user);
     await signOut(auth);
-    signInWithCustomToken(auth, saveNewEmailResult.token!).then(() => {
+
+    //create the new users document - the rules only allow it under the new uid
+    signInWithCustomToken(auth, saveNewEmailResult.token!).then(async () => {
+      await setDoc(doc(db, `users/${newUid}`), {
+        loginProvider: 'email and password',
+      });
       dispatch(accountActions.sessionStarted({
         uid: newUid,
         provider: 'email and password',
