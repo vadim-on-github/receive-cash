@@ -123,6 +123,9 @@ export function ResetPasswordModal() {
                                         }}
                                         onKeyUp={verifCodeKeyboardEntry}
                                     />
+                                    <Form.Text className={'d-block text-start'}>
+                                        If the address is registered, a code has been sent to it.
+                                    </Form.Text>
                                     {verifCodeError !== '' ? (
                                         <Form.Text className={`d-block text-danger text-start text-input-error`}>
                                             {verifCodeError}

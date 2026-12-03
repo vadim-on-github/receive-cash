@@ -5,7 +5,10 @@ import {db} from '../firebase-config';
 import {store, accountActions, uiActions, LOGGING} from './store';
 import {validateEmail} from './utils';
 import {loginWithEmailPass} from './auth';
+import {errorTextFromResponse} from './utils';
+import type {EmailChangeFailedPayload} from './store';
 import type {
+  ChangeEmailRequestResponse,
   ChangeEmailResponse,
   ChangePasswordResponse,
   ResetCodeRequestResponse,
@@ -72,18 +75,31 @@ export async function saveNewPassword(currentPassword: string, newPassword: stri
   };
 
   dispatch(accountActions.passwordChangeStarted());
-  const saveNewPasswordResult = await saveNewPassword();
+  let saveNewPasswordResult: ChangePasswordResponse;
+  try {
+    saveNewPasswordResult = await saveNewPassword();
+  } catch (error) {
+    // 4xx/5xx (throttle 429s included) carry {"error": "..."}
+    dispatch(accountActions.passwordChangeFailed(errorTextFromResponse(error)));
+    dispatch(accountActions.passwordChangeFinished());
+    return;
+  }
   if (LOGGING) console.log(saveNewPasswordResult);
   if (saveNewPasswordResult.changed) {
     dispatch(accountActions.passwordChangeSucceeded());
   } else {
     dispatch(accountActions.passwordChangeFailed(
-      saveNewPasswordResult.mysql_error ? saveNewPasswordResult.mysql_error : 'Something went wrong :('
+      saveNewPasswordResult.error ? saveNewPasswordResult.error : 'Something went wrong :('
     ));
   }
   dispatch(accountActions.passwordChangeFinished());
 }
 
+/**
+ * phase 1 of the email change: verify the current password and have the
+ * backend email a confirmation code to the NEW address. The switch itself
+ * happens in confirmNewEmail, once the code proves the new inbox is theirs.
+ */
 export async function saveNewEmail(currEmail: string, newEmail: string, password: string) {
   if (!validateEmail(currEmail)) {
     dispatch(accountActions.changeEmailCurrEmailErrorSet('Invalid email address'));
@@ -93,9 +109,9 @@ export async function saveNewEmail(currEmail: string, newEmail: string, password
     dispatch(accountActions.changeEmailNewEmailErrorSet('Invalid email address'));
     return;
   }
-  const saveNewEmail = function (): Promise<ChangeEmailResponse> {
+  const requestChange = function (): Promise<ChangeEmailRequestResponse> {
     return new Promise(function (resolve, reject) {
-      axios<ChangeEmailResponse>({
+      axios<ChangeEmailRequestResponse>({
         url: import.meta.env.VITE_AUTH_HOST + '/change_email.php',
         method: 'post',
         withCredentials: false,
@@ -118,7 +134,83 @@ export async function saveNewEmail(currEmail: string, newEmail: string, password
   };
 
   dispatch(accountActions.emailChangeStarted());
-  const saveNewEmailResult = await saveNewEmail();
+  let requestResult: ChangeEmailRequestResponse;
+  try {
+    requestResult = await requestChange();
+  } catch (error) {
+    // 4xx/5xx (throttle 429s included) carry {"error": "..."}
+    dispatch(accountActions.emailChangeFailed(emailChangeErrorPayload(errorTextFromResponse(error))));
+    return;
+  }
+  if (LOGGING) console.log(requestResult);
+
+  if (requestResult.change_code_sent) {
+    dispatch(accountActions.emailChangeCodeSentSet(true));
+    return;
+  }
+  dispatch(accountActions.emailChangeFailed({
+    error: requestResult.error
+      ? requestResult.error
+      : requestResult.email_error
+        ? 'The code email could not be sent: ' + requestResult.email_error
+        : '',
+    currEmailError: requestResult.curr_email_error ? requestResult.curr_email_error : '',
+    newEmailError: requestResult.new_email_error ? requestResult.new_email_error : '',
+    passwordError: requestResult.password_error ? requestResult.password_error : '',
+  }));
+}
+
+/** per-field payload of emailChangeFailed, defaulting every slot to '' */
+function emailChangeErrorPayload(error: string): EmailChangeFailedPayload {
+  return {
+    error,
+    currEmailError: '',
+    newEmailError: '',
+    passwordError: '',
+  };
+}
+
+/**
+ * phase 2 of the email change: verify the code emailed to the new address and
+ * perform the switch. On success the pages are reassigned to the new uid, the
+ * old users document and Firebase Auth user are deleted, and the session
+ * moves to the new uid.
+ */
+export async function confirmNewEmail(currEmail: string, verifCode: string) {
+  const confirmChange = function (): Promise<ChangeEmailResponse> {
+    return new Promise(function (resolve, reject) {
+      axios<ChangeEmailResponse>({
+        url: import.meta.env.VITE_AUTH_HOST + '/change_email.php',
+        method: 'post',
+        withCredentials: false,
+        data: {
+          uid: getState().account.loggedInUser,
+          currEmail,
+          verifCode,
+        },
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+      }).then(function (response) {
+        resolve(response.data);
+      }).catch(function (error) {
+        console.error(error);
+        reject(error);
+      });
+    });
+  };
+
+  dispatch(accountActions.emailChangeStarted());
+  let saveNewEmailResult: ChangeEmailResponse;
+  try {
+    saveNewEmailResult = await confirmChange();
+  } catch (error) {
+    // 4xx/5xx (throttle 429s included) carry {"error": "..."}; the code step
+    // stays up so the entry can be corrected or retried
+    dispatch(accountActions.emailChangeFailed(emailChangeErrorPayload(errorTextFromResponse(error))));
+    return;
+  }
+  if (LOGGING) console.log(saveNewEmailResult);
 
   if (saveNewEmailResult.changed) {
     const oldUid = getState().account.loggedInUser;
@@ -163,12 +255,13 @@ export async function saveNewEmail(currEmail: string, newEmail: string, password
       console.error('Sign-in error');
     });
   } else {
-    dispatch(accountActions.emailChangeFailed({
-      error: saveNewEmailResult.error ? saveNewEmailResult.error : '',
-      currEmailError: saveNewEmailResult.curr_email_error ? saveNewEmailResult.curr_email_error : '',
-      newEmailError: saveNewEmailResult.new_email_error ? saveNewEmailResult.new_email_error : '',
-      passwordError: saveNewEmailResult.password_error ? saveNewEmailResult.password_error : '',
-    }));
+    dispatch(accountActions.emailChangeFailed(emailChangeErrorPayload(
+      saveNewEmailResult.verif_error
+        ? saveNewEmailResult.verif_error
+        : saveNewEmailResult.error
+          ? saveNewEmailResult.error
+          : 'Something went wrong :('
+    )));
   }
 }
 
@@ -195,19 +288,22 @@ export async function verifyEmailAndSendVerifCodeForPassReset() {
   };
 
   dispatch(accountActions.requestingCodeSet(true));
-  const passwordResetCodeRequest = await requestPasswordResetCode();
+  let passwordResetCodeRequest: ResetCodeRequestResponse;
+  try {
+    passwordResetCodeRequest = await requestPasswordResetCode();
+  } catch (error) {
+    // 4xx/5xx (throttle 429s included) carry {"error": "..."}
+    dispatch(accountActions.requestingCodeSet(false));
+    dispatch(accountActions.resetPassEmailErrorSet(errorTextFromResponse(error)));
+    return;
+  }
   dispatch(accountActions.requestingCodeSet(false));
 
   if (LOGGING) console.log(passwordResetCodeRequest);
-  if (passwordResetCodeRequest.user_found) {
-    if (passwordResetCodeRequest.verif_code_email_sent) {
-      dispatch(accountActions.resetPassVerifEmailSentToSet(getState().account.loginEmail));
-    } else {
-      dispatch(accountActions.resetPassEmailErrorSet('Email not sent'));
-    }
-  } else {
-    dispatch(accountActions.resetPassEmailErrorSet('Email not registered'));
-  }
+  // the response no longer says whether the address is registered: the code
+  // entry step is shown for every address, unknown ones included - the
+  // backend simply skips the send when the throttle window is still open
+  dispatch(accountActions.resetPassVerifEmailSentToSet(getState().account.loginEmail));
 }
 
 export async function verifyCodeForPasswordReset() {
@@ -234,7 +330,15 @@ export async function verifyCodeForPasswordReset() {
   };
 
   dispatch(accountActions.verifyingCodeSet(true));
-  const passwordResetRequest = await requestPasswordReset();
+  let passwordResetRequest: VerifyResetCodeResponse;
+  try {
+    passwordResetRequest = await requestPasswordReset();
+  } catch (error) {
+    // 4xx/5xx (throttle 429s included) carry {"error": "..."}
+    dispatch(accountActions.verifyingCodeSet(false));
+    dispatch(accountActions.resetPassVerifCodeErrorSet(errorTextFromResponse(error)));
+    return;
+  }
   dispatch(accountActions.verifyingCodeSet(false));
 
   if (LOGGING) console.log(passwordResetRequest);
@@ -279,7 +383,15 @@ export async function resetPasswordAndLogin(newPass: string) {
 
 
   dispatch(accountActions.resettingSet(true));
-  const passwordResetRequest = await resetPassword();
+  let passwordResetRequest: ResetPasswordResponse;
+  try {
+    passwordResetRequest = await resetPassword();
+  } catch (error) {
+    // 4xx/5xx carry {"error": "..."}
+    dispatch(accountActions.resettingSet(false));
+    dispatch(accountActions.resetErrorSet(errorTextFromResponse(error)));
+    return;
+  }
   dispatch(accountActions.resettingSet(false));
 
   if (LOGGING) console.log(passwordResetRequest);

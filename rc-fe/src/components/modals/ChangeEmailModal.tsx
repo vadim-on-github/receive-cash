@@ -5,6 +5,7 @@ import {
   clearChangeEmailError,
   clearChangeEmailNewEmailError,
   clearChangeEmailPasswordError,
+  confirmNewEmail,
   forgetEmailWasChanged,
   saveNewEmail,
 } from '../../state/accountSecurity';
@@ -20,12 +21,14 @@ export function ChangeEmailModal() {
       changeEmailCurrEmailError: currEmailError,
       changeEmailNewEmailError: newEmailError,
       changeEmailPasswordError: passwordError,
+      emailChangeCodeSent: codeSent,
     } = useAppSelector((state) => state.account);
     const [currentEmail, setCurrentEmail] = useState('');
     const [newEmail, setNewEmail] = useState('');
     const [newEmailRepeated, setNewEmailRepeated] = useState('');
     const [newEmailRepeatedError, setNewEmailRepeatedError] = useState('');
     const [password, setPassword] = useState('');
+    const [verifCode, setVerifCode] = useState('');
 
     const saveNewEmailFlds = () => {
         //check if new emails match
@@ -34,8 +37,13 @@ export function ChangeEmailModal() {
             return
         }
 
-        //save the email
+        //have the code emailed to the new address (phase 1)
         saveNewEmail(currentEmail, newEmail, password);
+    }
+
+    const confirmNewEmailFlds = () => {
+        //verify the code emailed to the new address (phase 2)
+        confirmNewEmail(currentEmail, verifCode);
     }
 
     const resetFlds = () => {
@@ -44,13 +52,18 @@ export function ChangeEmailModal() {
         setNewEmailRepeated('');
         setNewEmailRepeatedError('');
         setPassword('');
+        setVerifCode('');
     }
 
     const enterKeyHandler = (e: KeyboardEvent<HTMLInputElement>) => {
         const code = (e.keyCode ? e.keyCode : e.which);
 
         if (code === 13) { //Enter keycode
-            if (formIsFilled()) {
+            if (codeSent) {
+                if (verifCode !== '' && !changingEmail) {
+                    confirmNewEmailFlds()
+                }
+            } else if (formIsFilled()) {
                 saveNewEmailFlds()
             }
         }
@@ -87,7 +100,7 @@ export function ChangeEmailModal() {
                 <Modal.Title>Change email</Modal.Title>
             </Modal.Header>
             <Modal.Body>
-                {!emailChanged ? (
+                {!emailChanged && !codeSent ? (
                     <>
                         <Form.Control
                             placeholder={'Current email'}
@@ -154,6 +167,24 @@ export function ChangeEmailModal() {
                     </>
                 ) : ''}
 
+                {!emailChanged && codeSent ? (
+                    <>
+                        <p className={'mb-3'}>
+                            A confirmation code has been sent to <strong>{newEmail}</strong>.
+                            Enter it to prove the new address is yours.
+                        </p>
+                        <Form.Control
+                            placeholder={'Confirmation code'}
+                            onInput={(e: FormEvent<HTMLInputElement>) => {
+                                clearChangeEmailError();
+                                setVerifCode(e.currentTarget.value)
+                            }}
+                            onKeyUp={enterKeyHandler}
+                            autoFocus
+                        />
+                    </>
+                ) : ''}
+
                 {error !== '' ? (
                     <Alert variant={"danger"} className={'mb-0 mt-4'}>{error}</Alert>
                 ) : ''}
@@ -169,6 +200,15 @@ export function ChangeEmailModal() {
                         closeChangeEmailModal()
                     }}>
                         Great!
+                    </Button>
+                ) : codeSent ? (
+                    <Button
+                        variant="success"
+                        onClick={confirmNewEmailFlds}
+                        disabled={verifCode === '' || changingEmail}
+                        className={changingEmail ? 'loading' : ''}
+                    >
+                        Confirm
                     </Button>
                 ) : (
                     <Button

@@ -4,8 +4,10 @@ header('Content-Type: application/json');
 //header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
 //header('Access-Control-Allow-Headers: X-Requested-With, Content-Type, Accept');
 
-ini_set("display_errors", "1");
+// errors go to the log only - never to the client
+ini_set('display_errors', '0');
 error_reporting(E_ALL);
+
 $post_body = file_get_contents("php://input");
 $post_data = explode('&', $post_body);
 
@@ -17,23 +19,29 @@ foreach ($post_data as $data) {
   }
 }
 
-if (!isset($email) && !isset($verif_code)) {
-  echo 'Email and verification code not provided';
-  return;
-} elseif (!isset($email)) {
-  echo 'No email provided';
-  return;
-} elseif (!isset($verif_code)) {
-  echo 'No verification code provided';
-  return;
-}
-
 require_once 'env.php';
 require_once 'db.php';
+require_once 'codes.php';
+require_once 'lockout.php';
 require_once 'ipratelimit.php';
 require_once 'sendEmail.php';
 
 $output = new stdClass();
+
+$missing = null;
+if (!isset($email) && !isset($verif_code)) {
+  $missing = 'Email and verification code not provided';
+} elseif (!isset($email)) {
+  $missing = 'No email provided';
+} elseif (!isset($verif_code)) {
+  $missing = 'No verification code provided';
+}
+if ($missing !== null) {
+  http_response_code(400);
+  $output->error = $missing;
+  echo json_encode($output);
+  return;
+}
 
 try {
   $conn = db_connect();
@@ -47,6 +55,8 @@ try {
   }
 
   $emailToken = md5($email);
+  // generated codes are uppercase; hash_equals() is case-sensitive
+  $verif_code = normalize_code((string)$verif_code);
   $result = db_query(
     $conn,
     "SELECT *, (pass_reset_code_expires_at IS NOT NULL AND pass_reset_code_expires_at > NOW()) AS code_fresh
@@ -60,9 +70,14 @@ try {
     $output->user_found = true;
     $user = $result->fetch_assoc();
     $storedCode = (string)($user['pass_reset_code'] ?? '');
-    if ($storedCode !== '' && hash_equals($storedCode, (string)$verif_code) && !empty($user['code_fresh'])) {
+    $codeCorrect = $storedCode !== '' && hash_equals($storedCode, $verif_code);
+    if ($codeCorrect && !empty($user['code_fresh'])) {
       $output->verif_code_correct = true;
     } else {
+      if ($storedCode !== '' && !$codeCorrect) {
+        // wrong code: count the miss; the 5th kills the code
+        code_register_miss($conn, $emailToken, 'reset');
+      }
       $output->verif_code_correct = false;
     }
   } else {

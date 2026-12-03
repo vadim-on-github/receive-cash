@@ -29,6 +29,45 @@ Auth flow: the PHP backend verifies email/password credentials against MySQL, th
 the user in to Firebase. Social sign-in goes through Firebase Auth providers directly. The Firebase
 web credentials are compiled into the frontend bundle; backend secrets live in `rc-be/env.php`.
 
+### Authentication security
+
+Verification codes are uppercase A-Z0-9, issued with `random_int()` from
+`rc-be/codes.php`: 8 characters for signup, 10 for password reset and for the
+email-change confirmation. Entered codes are normalized server-side
+(`strtoupper`), expire after 10 minutes (signup, email change) or 15 minutes
+(reset), and are single-use — cleared by the write that consumes them.
+
+Every wrong entry counts against a per-code-type counter (`verif_misses`,
+`reset_misses`, `email_change_misses`); the 5th wrong entry kills the code, so
+a resend becomes the only way forward. Issuing a fresh code zeroes its
+counter.
+
+Code emails are throttled two ways:
+
+- minimum **60 s between sends to the same address** (`last_code_sent_at` on
+  the row, checked before any email; the reset endpoint skips the send
+  silently instead of answering 429, so its response stays identical for
+  registered and unknown addresses)
+- per-IP cap of **10 code emails per hour** (`ipratelimit.php`, file-backed
+  store in the system temp dir, answers 429 with a `retryAt` timestamp)
+
+Login is additionally protected by a DB-persisted per-account lockout with
+escalating waits (`lockout.php`), reset by a successful login, password
+change or reset.
+
+Changing the account email is a two-step flow, both steps on
+`rc-be/change_email.php`:
+
+1. **Request** (current email + new email + password): re-verifies the current
+   password, stores the pending change (`pending_email` holds the new
+   address's md5) and emails a confirmation code **to the new address**.
+2. **Confirm** (current email + code): verifies the code against the pending
+   address it was emailed to — a code emailed to A can never confirm a switch
+   to B — then switches the row to the new uid and returns the new custom
+   token plus a token for the old uid (the frontend needs it to satisfy
+   Firebase's "recent login" requirement before deleting the old Firebase
+   Auth user).
+
 ## Tech
 
 **Frontend (`rc-fe`)**

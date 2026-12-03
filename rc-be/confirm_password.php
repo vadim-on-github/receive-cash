@@ -17,7 +17,10 @@ foreach ($post_data as $data) {
 }
 
 if (!$emailHash || !$pass) {
-  echo 'No email or pass provided';
+  http_response_code(400);
+  $output = new stdClass();
+  $output->error = 'No email or pass provided';
+  echo json_encode($output);
   return;
 }
 

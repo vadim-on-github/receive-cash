@@ -270,6 +270,8 @@ interface AccountState {
   changeEmailPasswordError: string;
   changingEmail: boolean;
   emailChanged: boolean;
+  /** phase-1 done: the confirmation code was emailed to the new address; the modal shows its code step */
+  emailChangeCodeSent: boolean;
   passwordReset: boolean;
   resetPassEmailError: string;
   resetPassVerifCode: string;
@@ -291,7 +293,7 @@ interface LoginOfferedRegistrationPayload {
 }
 
 /** payload of emailChangeFailed - the backend reports each field's error separately */
-interface EmailChangeFailedPayload {
+export interface EmailChangeFailedPayload {
   error: string;
   currEmailError: string;
   newEmailError: string;
@@ -333,6 +335,7 @@ const accountSlice = createSlice({
     changeEmailPasswordError: '',
     changingEmail: false,
     emailChanged: false,
+    emailChangeCodeSent: false,
     passwordReset: false,
     resetPassEmailError: '',
     resetPassVerifCode: '',
@@ -442,7 +445,9 @@ const accountSlice = createSlice({
       state.emailChanged = true;
       state.changeEmailError = '';
       state.changingEmail = false;
+      state.emailChangeCodeSent = false;
     },
+    emailChangeCodeSentSet(state, {payload}: PayloadAction<boolean>) { state.emailChangeCodeSent = payload; },
     emailChangeFailed(state, {payload}: PayloadAction<EmailChangeFailedPayload>) {
       state.changeEmailError = payload.error;
       state.changeEmailCurrEmailError = payload.currEmailError;
@@ -454,7 +459,10 @@ const accountSlice = createSlice({
     changeEmailCurrEmailErrorSet(state, {payload}: PayloadAction<string>) { state.changeEmailCurrEmailError = payload; },
     changeEmailNewEmailErrorSet(state, {payload}: PayloadAction<string>) { state.changeEmailNewEmailError = payload; },
     changeEmailPasswordErrorSet(state, {payload}: PayloadAction<string>) { state.changeEmailPasswordError = payload; },
-    emailChangeForgotten(state) { state.emailChanged = false; },
+    emailChangeForgotten(state) {
+      state.emailChanged = false;
+      state.emailChangeCodeSent = false;
+    },
     passwordResetDone(state, {payload}: PayloadAction<string>) {
       state.passwordReset = true;
       state.loginPass = payload;

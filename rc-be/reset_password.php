@@ -4,7 +4,8 @@ header('Content-Type: application/json');
 //header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
 //header('Access-Control-Allow-Headers: X-Requested-With, Content-Type, Accept');
 
-ini_set("display_errors", "1");
+// errors go to the log only - never to the client
+ini_set('display_errors', '0');
 error_reporting(E_ALL);
 $post_body = file_get_contents("php://input");
 $post_data = explode('&', $post_body);
@@ -19,26 +20,31 @@ foreach ($post_data as $data) {
   }
 }
 
-if (!isset($email)) {
-  echo 'No email provided';
-}
-if (!isset($verif_code)) {
-  echo 'No verification code provided';
-}
-if (!isset($newPass)) {
-  echo 'No password provided';
-}
-if (!isset($email) || !isset($verif_code) || !isset($newPass)) {
-  return;
-}
-
 require_once 'env.php';
 require_once 'db.php';
 require_once 'passwords.php';
+require_once 'codes.php';
 require_once 'lockout.php';
 require_once 'sendEmail.php';
 
 $output = new stdClass();
+
+$missing = null;
+if (!isset($email)) {
+  $missing = 'No email provided';
+} elseif (!isset($verif_code)) {
+  $missing = 'No verification code provided';
+} elseif (!isset($newPass)) {
+  $missing = 'No password provided';
+}
+if ($missing !== null) {
+  http_response_code(400);
+  $output->error = $missing;
+  echo json_encode($output);
+  return;
+}
+// generated codes are uppercase; hash_equals() is case-sensitive
+$verif_code = normalize_code((string)$verif_code);
 
 try {
   $conn = db_connect();
@@ -56,7 +62,8 @@ try {
     $output->user_found = true;
     $user = $result->fetch_assoc();
     $storedCode = (string)($user['pass_reset_code'] ?? '');
-    if ($storedCode !== '' && hash_equals($storedCode, (string)$verif_code) && !empty($user['code_fresh'])) {
+    $codeCorrect = $storedCode !== '' && hash_equals($storedCode, (string)$verif_code);
+    if ($codeCorrect && !empty($user['code_fresh'])) {
       $output->verif_code_correct = true;
       $pass_hash = new_password_hash($newPass);
       // single use: set the password and clear the reset code in the same write;
@@ -71,6 +78,12 @@ try {
       // a successful reset resets the lockout counters
       lockout_reset($conn, $emailToken, $user);
     } else {
+      if ($storedCode !== '' && !$codeCorrect) {
+        // wrong code: count the miss; the 5th kills the code (the same
+        // counter verify_password_reset_code.php feeds, so attempts cannot
+        // be split between the two code-entry endpoints)
+        code_register_miss($conn, $emailToken, 'reset');
+      }
       $output->verif_code_correct = false;
     }
   } else {

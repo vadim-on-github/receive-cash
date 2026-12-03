@@ -6,3 +6,10 @@ Options -Indexes
   Header set Access-Control-Allow-Headers "*"
   Header set Vary "Origin"
 </IfModule>
+# Defense in depth: secrets must never be served directly, even if the PHP
+# handler ever misconfigures and would serve them as plain text
+<IfModule mod_authz_core.c>
+  <FilesMatch "^(env\.php|service-account.*\.json|.*\.pem)$">
+    Require all denied
+  </FilesMatch>
+</IfModule>

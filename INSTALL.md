@@ -20,6 +20,13 @@ CREATE TABLE `users` (
   `failedLoginAttempts` int NOT NULL DEFAULT 0,
   `lockoutCount` int NOT NULL DEFAULT 0,
   `lockedUntil` datetime DEFAULT NULL,
+  `last_code_sent_at` datetime DEFAULT NULL,
+  `verif_misses` int NOT NULL DEFAULT 0,
+  `reset_misses` int NOT NULL DEFAULT 0,
+  `pending_email` text DEFAULT NULL,
+  `email_change_code` tinytext DEFAULT NULL,
+  `email_change_expires_at` datetime DEFAULT NULL,
+  `email_change_misses` int NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=161 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 ```
@@ -110,7 +117,8 @@ database credentials (`$db_host`, `$db_user`, `$db_pass`, `$db_name`), your emai
 `$emailPass`, `$emailReplyToAddr`, `$emailReplyToName`) and your
 Firebase service account credentials (`$service_account_email` and `$private_key`, taken from the
 service account's JSON key file). Unlike the frontend values, `env.php` is read by every backend
-script at request time.
+script at request time. It holds live secrets — keep it out of group/world reach (`chmod 600
+rc-be/env.php`; `rc-be/.htaccess` additionally denies any direct request for it).
 
 ### Live (production) environment
 

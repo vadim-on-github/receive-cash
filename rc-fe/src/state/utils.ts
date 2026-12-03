@@ -19,3 +19,13 @@ export function formatWaitSeconds(seconds: number): string {
   }
   return text;
 }
+
+/**
+ * the {"error": "..."} body carried by every backend error response
+ * (400/429/500 alike, throttle 429s included) - axios surfaces it on
+ * error.response.data; falls back to generic text when there is none
+ */
+export function errorTextFromResponse(error: unknown, fallback = 'Something went wrong :('): string {
+  const data = (error as {response?: {data?: {error?: string}}} | undefined)?.response?.data;
+  return data && typeof data.error === 'string' && data.error !== '' ? data.error : fallback;
+}

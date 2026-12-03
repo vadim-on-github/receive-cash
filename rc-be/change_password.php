@@ -71,20 +71,20 @@ try {
       return;
     } else {
       lockout_register_failure($conn, $uid);
-      $output->mysql_error = "Current password incorrect";
+      $output->error = "Current password incorrect";
       $output->changed = false;
       echo json_encode($output);
       return;
     }
   } else {
-    $output->mysql_error = "Couldn't find the user to change the password for";
+    $output->error = "Couldn't find the user to change the password for";
     $output->changed = false;
     echo json_encode($output);
     return;
   }
 } catch (Throwable $e) {
   http_response_code(500);
-  $output->mysql_error = 'Internal server error';
+  $output->error = 'Internal server error';
   $output->changed = false;
 }
 echo json_encode($output);

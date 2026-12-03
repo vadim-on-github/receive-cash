@@ -2,16 +2,20 @@
 header('Content-Type: application/json');
 require_once 'env.php';
 require_once 'db.php';
+require_once 'codes.php';
+require_once 'lockout.php';
 require_once 'ipratelimit.php';
 require_once 'sendEmail.php';
 require_once 'googleToken.php';
 
 $output = new stdClass();
-$email = $_POST['email'];
-$verifCodeProvided = $_POST['verifCode'];
+$email = $_POST['email'] ?? '';
+$verifCodeProvided = normalize_code((string)($_POST['verifCode'] ?? ''));
 
 if (!$email || !$verifCodeProvided) {
-    echo 'No email or verification code provided';
+    http_response_code(400);
+    $output->error = 'No email or verification code provided';
+    echo json_encode($output);
     return;
 }
 
@@ -38,10 +42,15 @@ try {
     if ($rows_num > 0) {
         $user = $result->fetch_assoc();
         $verifCodeStored = (string)($user['verif_code'] ?? '');
-        $codeCorrect = $verifCodeStored !== '' && hash_equals($verifCodeStored, (string)$verifCodeProvided);
+        $codeCorrect = $verifCodeStored !== '' && hash_equals($verifCodeStored, $verifCodeProvided);
         if ($codeCorrect && !empty($user['code_fresh'])) {
             $output->verified = true;
         } else {
+            if ($verifCodeStored !== '' && !$codeCorrect) {
+                // wrong code: count the miss; the 5th kills the code and a
+                // resend becomes the only way forward
+                code_register_miss($conn, $emailHash, 'verif');
+            }
             $output->verified = false;
             $output->verif_error = 'Wrong code';
         }

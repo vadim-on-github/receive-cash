@@ -388,7 +388,13 @@ export async function deleteNewAccount() {
     });
   };
   dispatch(accountActions.registeringUserSet(true));
-  const accountDeletion = await delete_email_account();
-  if (LOGGING) console.log(accountDeletion);
+  try {
+    const accountDeletion = await delete_email_account();
+    if (LOGGING) console.log(accountDeletion);
+  } catch (error) {
+    // best effort: a failed cancel leaves the row to the stale-account
+    // cleanup; never leave the registration spinner stuck on it
+    console.error(error);
+  }
   dispatch(accountActions.registeringUserSet(false));
 }

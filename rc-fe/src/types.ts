@@ -90,7 +90,6 @@ export interface LoginResponse {
   uid?: string;
   /** Firebase custom token to exchange for a session */
   token?: string;
-  mysql_error?: string;
 }
 
 /** 429 throttle response (login lockout / per-IP backstop) */
@@ -104,16 +103,26 @@ export interface ThrottleResponse {
 export interface CustomTokenResponse {
   pass_correct?: boolean;
   token?: string;
-  mysql_error?: string;
 }
 
 /** change_password.php */
 export interface ChangePasswordResponse {
   changed?: boolean;
-  mysql_error?: string;
+  error?: string;
 }
 
-/** change_email.php */
+/** change_email.php phase 1 (request mode: email the confirmation code to the NEW address) */
+export interface ChangeEmailRequestResponse {
+  change_code_sent?: boolean;
+  /** PHPMailer's ErrorInfo when the send itself failed */
+  email_error?: string;
+  error?: string;
+  curr_email_error?: string;
+  new_email_error?: string;
+  password_error?: string;
+}
+
+/** change_email.php phase 2 (confirm mode: verify the code, perform the switch) */
 export interface ChangeEmailResponse {
   changed?: boolean;
   new_uid?: string;
@@ -122,24 +131,21 @@ export interface ChangeEmailResponse {
   /** Firebase custom token to re-sign-in with the old uid so it can be deleted */
   tokenForOldUid?: string;
   error?: string;
+  verif_error?: string;
   curr_email_error?: string;
   new_email_error?: string;
   password_error?: string;
 }
 
-/** request_password_reset_code.php */
+/** request_password_reset_code.php - neutral: identical for registered and unknown addresses */
 export interface ResetCodeRequestResponse {
-  user_found?: boolean;
-  verif_code_email_sent?: boolean;
-  email_error?: string;
-  mysql_error?: string;
+  requested?: boolean;
 }
 
 /** verify_password_reset_code.php */
 export interface VerifyResetCodeResponse {
   user_found?: boolean;
   verif_code_correct?: boolean;
-  mysql_error?: string;
 }
 
 /** reset_password.php */
@@ -147,7 +153,6 @@ export interface ResetPasswordResponse {
   user_found?: boolean;
   verif_code_correct?: boolean;
   password_reset?: boolean;
-  mysql_error?: string;
 }
 
 /** send_new_user_email_verif_code.php */
@@ -158,7 +163,6 @@ export interface SendNewUserVerifCodeResponse {
   user_already_present?: boolean;
   email_sent?: boolean;
   email_error?: string;
-  mysql_error?: string;
 }
 
 /** verifyUser.php */
@@ -166,7 +170,6 @@ export interface VerifyUserResponse {
   verified?: boolean;
   verif_error?: string;
   cannot_find_user_to_verify?: boolean;
-  mysql_error?: string;
 }
 
 /** set_new_user_password.php */
@@ -180,7 +183,6 @@ export interface SetNewUserPassResponse {
   token?: string;
   verif_error?: string;
   email_error?: string;
-  mysql_error?: string;
 }
 
 /** delete_new_account.php */
@@ -188,7 +190,6 @@ export interface DeleteNewAccountResponse {
   deleted?: boolean;
   user_not_found?: boolean;
   error?: string;
-  mysql_error?: string;
 }
 
 /** delete_account.php */
@@ -196,13 +197,11 @@ export interface DeleteAccountResponse {
   deleted?: boolean;
   user_not_found?: boolean;
   error?: string;
-  mysql_error?: string;
 }
 
 /** confirm_password.php */
 export interface ConfirmPasswordResponse {
   pass_correct?: boolean;
-  mysql_error?: string;
 }
 
 //endregion

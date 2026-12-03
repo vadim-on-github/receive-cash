@@ -3,19 +3,22 @@ header('Content-Type: application/json');
 require_once 'env.php';
 require_once 'db.php';
 require_once 'passwords.php';
+require_once 'codes.php';
 require_once 'sendEmail.php';
 require_once 'googleToken.php';
 
-$email = $_POST['email'];
-$password = $_POST['pass'];
-$verifCode = $_POST['verifCode'];
+$output = new stdClass();
+$email = $_POST['email'] ?? '';
+$password = $_POST['pass'] ?? '';
+// generated codes are uppercase; hash_equals() is case-sensitive
+$verifCode = normalize_code((string)($_POST['verifCode'] ?? ''));
 
 if (!$email || !$password || !$verifCode) {
-    echo 'No email, password or verification code provided';
+    http_response_code(400);
+    $output->error = 'No email, password or verification code provided';
+    echo json_encode($output);
     return;
 }
-
-$output = new stdClass();
 try {
     $conn = db_connect();
     $emailHash = md5($email);
@@ -56,6 +59,12 @@ try {
             $output->email_error = $email_sent;
         }
     } else {
+        if ($verifCodeStored !== '' && !$codeCorrect) {
+            // wrong code: count the miss; the 5th kills the code (the same
+            // counter verifyUser.php feeds, so attempts cannot be split
+            // between the two code-entry endpoints)
+            code_register_miss($conn, $emailHash, 'verif');
+        }
         // generic failure for unknown users, wrong/expired codes and accounts that
         // already have a password - no distinctions that help an attacker
         $output->verified = false;

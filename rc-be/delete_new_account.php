@@ -3,12 +3,15 @@ header('Content-Type: application/json');
 require_once 'env.php';
 require_once 'db.php';
 
+$output = new stdClass();
+
 if (!($_POST['email'] ?? '')) {
-  echo 'No email provided';
+  http_response_code(400);
+  $output->error = 'No email provided';
+  echo json_encode($output);
   return;
 }
 
-$output = new stdClass();
 try {
   $conn = db_connect();
   $email_hash = md5((string)$_POST['email']);

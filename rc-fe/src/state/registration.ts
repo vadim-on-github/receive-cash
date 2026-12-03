@@ -5,6 +5,7 @@ import {store, accountActions, LOGGING} from './store';
 import {validateEmail} from './utils';
 import {signIntoFirebase, deleteNewAccount} from './auth';
 import {closeRegForm} from './ui';
+import {errorTextFromResponse} from './utils';
 import type {FormEvent} from 'react';
 import type {
   SendNewUserVerifCodeResponse,
@@ -36,7 +37,6 @@ export function cancelNewUserVerif() {
 }
 
 export async function sendNewUserEmailVerifCode() {
-  dispatch(accountActions.registeringUserSet(true));
   if (LOGGING) console.log(getState().account.newUserEmail);
 
   const send = (): Promise<SendNewUserVerifCodeResponse> => {
@@ -61,11 +61,20 @@ export async function sendNewUserEmailVerifCode() {
   };
   if (!validateEmail(getState().account.newUserEmail.trim())) {
     dispatch(accountActions.newUserEmailErrorSet('Invalid email address'));
-    dispatch(accountActions.registeringUserSet(false));
     return;
   }
 
-  const request = await send();
+  dispatch(accountActions.registeringUserSet(true));
+
+  let request: SendNewUserVerifCodeResponse;
+  try {
+    request = await send();
+  } catch (error) {
+    // 4xx/5xx (throttle 429s included) carry {"error": "..."}
+    dispatch(accountActions.newUserEmailErrorSet(errorTextFromResponse(error)));
+    dispatch(accountActions.registeringUserSet(false));
+    return;
+  }
 
   if (request.registered) {
     dispatch(accountActions.newUserRegistered());
@@ -105,7 +114,15 @@ export async function saveNewUserPass() {
 
   dispatch(accountActions.registeringUserSet(true));
 
-  const savingNewUserPass = await saveNewUserPass();
+  let savingNewUserPass: SetNewUserPassResponse;
+  try {
+    savingNewUserPass = await saveNewUserPass();
+  } catch (error) {
+    // 4xx/5xx carry {"error": "..."}
+    dispatch(accountActions.newUserVerifErrorSet(errorTextFromResponse(error)));
+    dispatch(accountActions.registeringUserSet(false));
+    return;
+  }
   if (LOGGING) console.log(savingNewUserPass);
 
   if (savingNewUserPass.password_set) {
@@ -151,7 +168,15 @@ export async function verifyNewUser() {
 
   dispatch(accountActions.registeringUserSet(true));
 
-  const userVerification = await verifyUser();
+  let userVerification: VerifyUserResponse;
+  try {
+    userVerification = await verifyUser();
+  } catch (error) {
+    // 4xx/5xx (throttle 429s included) carry {"error": "..."}
+    dispatch(accountActions.newUserVerifErrorSet(errorTextFromResponse(error)));
+    dispatch(accountActions.registeringUserSet(false));
+    return;
+  }
   if (LOGGING) console.log(userVerification);
 
   if (userVerification.verified) {
@@ -188,7 +213,15 @@ export async function setNewUserPass() {
 
   dispatch(accountActions.registeringUserSet(true));
 
-  const settingPass = await setPass();
+  let settingPass: SetNewUserPassResponse;
+  try {
+    settingPass = await setPass();
+  } catch (error) {
+    // 4xx/5xx carry {"error": "..."}
+    dispatch(accountActions.newUserVerifErrorSet(errorTextFromResponse(error)));
+    dispatch(accountActions.registeringUserSet(false));
+    return;
+  }
   if (LOGGING) console.log(settingPass);
 
   if (settingPass.verified) {
