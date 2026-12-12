@@ -250,6 +250,9 @@ interface AccountState {
   loggingInAsync: boolean;
   /** absolute ISO timestamp until which the login form shows a lockout countdown; '' when none */
   loginLockoutUntil: string;
+  /** absolute ISO retryAt of the most recent throttle 429 ('' when none);
+   * the modals rebuild their "Please try again in X" from it every second */
+  throttleUntil: string;
   newUserEmail: string;
   newUserEmailError: string;
   newUserPass: string;
@@ -315,6 +318,7 @@ const accountSlice = createSlice({
     loginPassError: '',
     loggingInAsync: false,
     loginLockoutUntil: '',
+    throttleUntil: '',
     newUserEmail: '',
     newUserEmailError: '',
     newUserPass: '',
@@ -368,6 +372,7 @@ const accountSlice = createSlice({
     loginEmailErrorSet(state, {payload}: PayloadAction<string>) { state.loginEmailError = payload; },
     loginPassErrorSet(state, {payload}: PayloadAction<string>) { state.loginPassError = payload; },
     loginLockoutSet(state, {payload}: PayloadAction<string>) { state.loginLockoutUntil = payload; },
+    throttleUntilSet(state, {payload}: PayloadAction<string>) { state.throttleUntil = payload; },
     loginOfferedRegistration(state, {payload}: PayloadAction<LoginOfferedRegistrationPayload>) {
       state.newUserRegistered = true;
       state.newUserVerified = false;

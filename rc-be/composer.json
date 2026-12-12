@@ -1,7 +1,7 @@
 {
   "require": {
-    "phpmailer/phpmailer": "*",
-    "firebase/php-jwt": "*",
+    "phpmailer/phpmailer": "^7.4",
+    "firebase/php-jwt": "^7.0",
     "ext-curl": "*",
     "ext-mysqli": "*",
     "ext-json": "*",

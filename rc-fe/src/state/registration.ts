@@ -5,7 +5,7 @@ import {store, accountActions, LOGGING} from './store';
 import {validateEmail} from './utils';
 import {signIntoFirebase, deleteNewAccount} from './auth';
 import {closeRegForm} from './ui';
-import {errorTextFromResponse} from './utils';
+import {errorTextFromResponse, throttleDataFromResponse} from './utils';
 import type {FormEvent} from 'react';
 import type {
   SendNewUserVerifCodeResponse,
@@ -70,8 +70,11 @@ export async function sendNewUserEmailVerifCode() {
   try {
     request = await send();
   } catch (error) {
-    // 4xx/5xx (throttle 429s included) carry {"error": "..."}
-    dispatch(accountActions.newUserEmailErrorSet(errorTextFromResponse(error)));
+    // 4xx/5xx (throttle 429s included) carry {"error": "..."} - throttle 429s
+    // also carry retryAt, which the form counts down from live
+    const throttle = throttleDataFromResponse(error);
+    dispatch(accountActions.throttleUntilSet(throttle ? throttle.retryAt : ''));
+    dispatch(accountActions.newUserEmailErrorSet(throttle ? throttle.error : errorTextFromResponse(error)));
     dispatch(accountActions.registeringUserSet(false));
     return;
   }
@@ -118,8 +121,11 @@ export async function saveNewUserPass() {
   try {
     savingNewUserPass = await saveNewUserPass();
   } catch (error) {
-    // 4xx/5xx carry {"error": "..."}
-    dispatch(accountActions.newUserVerifErrorSet(errorTextFromResponse(error)));
+    // 4xx/5xx carry {"error": "..."} - throttle 429s also carry retryAt, which
+    // the form counts down from live
+    const throttle = throttleDataFromResponse(error);
+    dispatch(accountActions.throttleUntilSet(throttle ? throttle.retryAt : ''));
+    dispatch(accountActions.newUserVerifErrorSet(throttle ? throttle.error : errorTextFromResponse(error)));
     dispatch(accountActions.registeringUserSet(false));
     return;
   }
@@ -172,8 +178,11 @@ export async function verifyNewUser() {
   try {
     userVerification = await verifyUser();
   } catch (error) {
-    // 4xx/5xx (throttle 429s included) carry {"error": "..."}
-    dispatch(accountActions.newUserVerifErrorSet(errorTextFromResponse(error)));
+    // 4xx/5xx (throttle 429s included) carry {"error": "..."} - throttle 429s
+    // also carry retryAt, which the form counts down from live
+    const throttle = throttleDataFromResponse(error);
+    dispatch(accountActions.throttleUntilSet(throttle ? throttle.retryAt : ''));
+    dispatch(accountActions.newUserVerifErrorSet(throttle ? throttle.error : errorTextFromResponse(error)));
     dispatch(accountActions.registeringUserSet(false));
     return;
   }
@@ -217,8 +226,11 @@ export async function setNewUserPass() {
   try {
     settingPass = await setPass();
   } catch (error) {
-    // 4xx/5xx carry {"error": "..."}
-    dispatch(accountActions.newUserVerifErrorSet(errorTextFromResponse(error)));
+    // 4xx/5xx carry {"error": "..."} - throttle 429s also carry retryAt, which
+    // the form counts down from live
+    const throttle = throttleDataFromResponse(error);
+    dispatch(accountActions.throttleUntilSet(throttle ? throttle.retryAt : ''));
+    dispatch(accountActions.newUserVerifErrorSet(throttle ? throttle.error : errorTextFromResponse(error)));
     dispatch(accountActions.registeringUserSet(false));
     return;
   }

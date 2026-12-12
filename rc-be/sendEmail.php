@@ -40,6 +40,7 @@ function send_email($subject, $message, $to)
 //  $mail->addAttachment('/tmp/image.jpg', 'new.jpg');    //Optional name
 
 //Content
+    $mail->CharSet = 'UTF-8';       //the ISO-8859-1 library default mis-encodes UTF-8 addresses and body text (GHSA-jr68-w5cp-4rp7)
     $mail->isHTML(true);                                  //Set email format to HTML
     $mail->Subject = $subject;
     $mail->Body = $message;

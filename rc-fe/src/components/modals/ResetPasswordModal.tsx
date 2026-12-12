@@ -11,7 +11,7 @@ import {
   verifyEmailAndSendVerifCodeForPassReset,
 } from '../../state/accountSecurity';
 import {setLoginEmail} from '../../state/auth';
-import {useAppSelector} from "../../state/hooks";
+import {useAppSelector, useLiveThrottleMessage} from "../../state/hooks";
 import type {FormEvent, KeyboardEvent} from 'react';
 
 export function ResetPasswordModal() {
@@ -27,6 +27,11 @@ export function ResetPasswordModal() {
       resettingPassword: requestingPassword,
       passwordResetError,
     } = useAppSelector((state) => state.account);
+    // throttle 429s: the wait is rebuilt from the absolute retryAt every second
+    const throttleUntil = useAppSelector((state) => state.account.throttleUntil);
+    const liveEmailError = useLiveThrottleMessage(emailError, throttleUntil);
+    const liveVerifCodeError = useLiveThrottleMessage(verifCodeError, throttleUntil);
+    const livePasswordResetError = useLiveThrottleMessage(passwordResetError, throttleUntil);
     const [newPassword, setNewPassword] = useState('');
 
     const resetFlds = () => {
@@ -102,7 +107,7 @@ export function ResetPasswordModal() {
                         />
                         {emailError !== '' ? (
                             <Form.Text className={`d-block text-danger text-start text-input-error`}>
-                                {emailError}
+                                {liveEmailError}
                             </Form.Text>
                         ) : ''}
 
@@ -128,7 +133,7 @@ export function ResetPasswordModal() {
                                     </Form.Text>
                                     {verifCodeError !== '' ? (
                                         <Form.Text className={`d-block text-danger text-start text-input-error`}>
-                                            {verifCodeError}
+                                            {liveVerifCodeError}
                                         </Form.Text>
                                     ) : ''}
                                 </>
@@ -147,7 +152,7 @@ export function ResetPasswordModal() {
                                 />
                                 {passwordResetError !== '' ? (
                                     <Form.Text className={`d-block text-danger text-start text-input-error`}>
-                                        {passwordResetError}
+                                        {livePasswordResetError}
                                     </Form.Text>
                                 ) : ''}
                             </>

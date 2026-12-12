@@ -5,7 +5,7 @@ import {db} from '../firebase-config';
 import {store, accountActions, uiActions, LOGGING} from './store';
 import {validateEmail} from './utils';
 import {loginWithEmailPass} from './auth';
-import {errorTextFromResponse} from './utils';
+import {errorTextFromResponse, throttleDataFromResponse} from './utils';
 import type {EmailChangeFailedPayload} from './store';
 import type {
   ChangeEmailRequestResponse,
@@ -79,8 +79,11 @@ export async function saveNewPassword(currentPassword: string, newPassword: stri
   try {
     saveNewPasswordResult = await saveNewPassword();
   } catch (error) {
-    // 4xx/5xx (throttle 429s included) carry {"error": "..."}
-    dispatch(accountActions.passwordChangeFailed(errorTextFromResponse(error)));
+    // 4xx/5xx (throttle 429s included) carry {"error": "..."} - throttle 429s
+    // also carry retryAt, which the modal counts down from live
+    const throttle = throttleDataFromResponse(error);
+    dispatch(accountActions.throttleUntilSet(throttle ? throttle.retryAt : ''));
+    dispatch(accountActions.passwordChangeFailed(throttle ? throttle.error : errorTextFromResponse(error)));
     dispatch(accountActions.passwordChangeFinished());
     return;
   }
@@ -138,8 +141,13 @@ export async function saveNewEmail(currEmail: string, newEmail: string, password
   try {
     requestResult = await requestChange();
   } catch (error) {
-    // 4xx/5xx (throttle 429s included) carry {"error": "..."}
-    dispatch(accountActions.emailChangeFailed(emailChangeErrorPayload(errorTextFromResponse(error))));
+    // 4xx/5xx (throttle 429s included) carry {"error": "..."} - throttle 429s
+    // also carry retryAt, which the modal counts down from live
+    const throttle = throttleDataFromResponse(error);
+    dispatch(accountActions.throttleUntilSet(throttle ? throttle.retryAt : ''));
+    dispatch(accountActions.emailChangeFailed(emailChangeErrorPayload(
+      throttle ? throttle.error : errorTextFromResponse(error)
+    )));
     return;
   }
   if (LOGGING) console.log(requestResult);
@@ -206,8 +214,13 @@ export async function confirmNewEmail(currEmail: string, verifCode: string) {
     saveNewEmailResult = await confirmChange();
   } catch (error) {
     // 4xx/5xx (throttle 429s included) carry {"error": "..."}; the code step
-    // stays up so the entry can be corrected or retried
-    dispatch(accountActions.emailChangeFailed(emailChangeErrorPayload(errorTextFromResponse(error))));
+    // stays up so the entry can be corrected or retried - throttle 429s also
+    // carry retryAt, which the modal counts down from live
+    const throttle = throttleDataFromResponse(error);
+    dispatch(accountActions.throttleUntilSet(throttle ? throttle.retryAt : ''));
+    dispatch(accountActions.emailChangeFailed(emailChangeErrorPayload(
+      throttle ? throttle.error : errorTextFromResponse(error)
+    )));
     return;
   }
   if (LOGGING) console.log(saveNewEmailResult);
@@ -292,9 +305,12 @@ export async function verifyEmailAndSendVerifCodeForPassReset() {
   try {
     passwordResetCodeRequest = await requestPasswordResetCode();
   } catch (error) {
-    // 4xx/5xx (throttle 429s included) carry {"error": "..."}
+    // 4xx/5xx (throttle 429s included) carry {"error": "..."} - throttle 429s
+    // also carry retryAt, which the modal counts down from live
+    const throttle = throttleDataFromResponse(error);
     dispatch(accountActions.requestingCodeSet(false));
-    dispatch(accountActions.resetPassEmailErrorSet(errorTextFromResponse(error)));
+    dispatch(accountActions.throttleUntilSet(throttle ? throttle.retryAt : ''));
+    dispatch(accountActions.resetPassEmailErrorSet(throttle ? throttle.error : errorTextFromResponse(error)));
     return;
   }
   dispatch(accountActions.requestingCodeSet(false));
@@ -334,9 +350,12 @@ export async function verifyCodeForPasswordReset() {
   try {
     passwordResetRequest = await requestPasswordReset();
   } catch (error) {
-    // 4xx/5xx (throttle 429s included) carry {"error": "..."}
+    // 4xx/5xx (throttle 429s included) carry {"error": "..."} - throttle 429s
+    // also carry retryAt, which the modal counts down from live
+    const throttle = throttleDataFromResponse(error);
     dispatch(accountActions.verifyingCodeSet(false));
-    dispatch(accountActions.resetPassVerifCodeErrorSet(errorTextFromResponse(error)));
+    dispatch(accountActions.throttleUntilSet(throttle ? throttle.retryAt : ''));
+    dispatch(accountActions.resetPassVerifCodeErrorSet(throttle ? throttle.error : errorTextFromResponse(error)));
     return;
   }
   dispatch(accountActions.verifyingCodeSet(false));
@@ -387,9 +406,12 @@ export async function resetPasswordAndLogin(newPass: string) {
   try {
     passwordResetRequest = await resetPassword();
   } catch (error) {
-    // 4xx/5xx carry {"error": "..."}
+    // 4xx/5xx carry {"error": "..."} - throttle 429s also carry retryAt, which
+    // the modal counts down from live
+    const throttle = throttleDataFromResponse(error);
     dispatch(accountActions.resettingSet(false));
-    dispatch(accountActions.resetErrorSet(errorTextFromResponse(error)));
+    dispatch(accountActions.throttleUntilSet(throttle ? throttle.retryAt : ''));
+    dispatch(accountActions.resetErrorSet(throttle ? throttle.error : errorTextFromResponse(error)));
     return;
   }
   dispatch(accountActions.resettingSet(false));

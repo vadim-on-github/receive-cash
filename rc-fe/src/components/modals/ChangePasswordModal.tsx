@@ -6,7 +6,7 @@ import {
   saveNewPassword,
 } from '../../state/accountSecurity';
 import {closeChangePasswordModal} from '../../state/ui';
-import {useAppSelector} from "../../state/hooks";
+import {useAppSelector, useLiveThrottleMessage} from "../../state/hooks";
 import type {FormEvent, KeyboardEvent} from 'react';
 
 export function ChangePasswordModal() {
@@ -19,6 +19,9 @@ export function ChangePasswordModal() {
     const [newPassword, setNewPassword] = useState('');
     const [newPasswordRepeated, setNewPasswordRepeated] = useState('');
     const [newPasswordRepeatedError, setNewPasswordRepeatedError] = useState('');
+    // throttle 429s: the wait is rebuilt from the absolute retryAt every second
+    const throttleUntil = useAppSelector((state) => state.account.throttleUntil);
+    const liveError = useLiveThrottleMessage(error, throttleUntil);
 
     useEffect(() => {
         if (changed) {
@@ -131,7 +134,7 @@ export function ChangePasswordModal() {
                 ) : ''}
 
                 {error !== '' && error !== 'Current password incorrect' ? (
-                    <Alert variant={"danger"} className={'mb-0 mt-4'}>{error}</Alert>
+                    <Alert variant={"danger"} className={'mb-0 mt-4'}>{liveError}</Alert>
                 ) : ''}
                 {changed ? (
                     <Alert variant={"success"} className={'mb-0'}>Your password has been changed</Alert>

@@ -57,7 +57,9 @@ try {
 
     $result = db_query(
       $conn,
-      'SELECT *, ' . code_resend_wait_sql() . ' FROM users WHERE email = ?',
+      'SELECT *, (lockedUntil IS NOT NULL AND lockedUntil > NOW()) AS locked_now,
+              TIMESTAMPDIFF(SECOND, NOW(), lockedUntil) AS lock_seconds, '
+        . code_resend_wait_sql() . ' FROM users WHERE email = ?',
       's',
       [$currEmailHash]
     )->get_result();
@@ -68,6 +70,15 @@ try {
       return;
     }
     $user = $result->fetch_assoc();
+
+    // active per-account lock: 429 BEFORE any password hashing or comparison
+    // (mirrors change_password.php and the login)
+    $lockedResponse = lockout_active_response($user);
+    if ($lockedResponse !== null) {
+      http_response_code(429);
+      echo json_encode($lockedResponse);
+      return;
+    }
 
     // minimum 60 s between sends to the same address, before any email and
     // before any password hashing (mirrors the login lockout order)
@@ -100,11 +111,19 @@ try {
     //password correct? (the current-email row was already fetched above)
     //dual-path check: modern password_hash or legacy md5 (permanent) - see passwords.php
     if (!verify_user_password($conn, $currEmailHash, $user, (string)($_POST['password'] ?? ''))) {
+      // a wrong password counts towards the account lockout, exactly as in the
+      // login - without this the email-change request phase would be an
+      // uncounted password-guessing channel
+      lockout_register_failure($conn, $currEmailHash);
       $output->password_error = 'Wrong password';
       echo json_encode($output);
       return;
     }
     //✅️
+
+    // a correct password is a successful authentication: clear any lockout
+    // state, same as the other password-checking endpoints
+    lockout_reset($conn, $currEmailHash, $user);
 
     // store the pending change: the confirm step must be bound to the address
     // the code was emailed to, not to whatever the client resubmits later;

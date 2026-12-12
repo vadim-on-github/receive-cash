@@ -15,6 +15,7 @@
 /rc-be/php_errors.log
 /rc-fe/src/firebase-config.production.js
 .junie
+AGENTS.md
 
 # misc
 /rc-fe/.DS_Store

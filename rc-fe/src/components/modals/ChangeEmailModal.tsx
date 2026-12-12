@@ -10,7 +10,7 @@ import {
   saveNewEmail,
 } from '../../state/accountSecurity';
 import {closeChangeEmailModal} from '../../state/ui';
-import {useAppSelector} from "../../state/hooks";
+import {useAppSelector, useLiveThrottleMessage} from "../../state/hooks";
 import type {FormEvent, KeyboardEvent} from 'react';
 
 export function ChangeEmailModal() {
@@ -29,6 +29,9 @@ export function ChangeEmailModal() {
     const [newEmailRepeatedError, setNewEmailRepeatedError] = useState('');
     const [password, setPassword] = useState('');
     const [verifCode, setVerifCode] = useState('');
+    // throttle 429s: the wait is rebuilt from the absolute retryAt every second
+    const throttleUntil = useAppSelector((state) => state.account.throttleUntil);
+    const liveError = useLiveThrottleMessage(error, throttleUntil);
 
     const saveNewEmailFlds = () => {
         //check if new emails match
@@ -186,7 +189,7 @@ export function ChangeEmailModal() {
                 ) : ''}
 
                 {error !== '' ? (
-                    <Alert variant={"danger"} className={'mb-0 mt-4'}>{error}</Alert>
+                    <Alert variant={"danger"} className={'mb-0 mt-4'}>{liveError}</Alert>
                 ) : ''}
                 {emailChanged ? (
                     <Alert variant={"success"} className={'mb-0'}>Your email has been changed</Alert>

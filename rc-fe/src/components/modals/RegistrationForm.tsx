@@ -21,7 +21,7 @@ import {
   verifyNewUser,
 } from '../../state/registration';
 import {closeRegForm} from '../../state/ui';
-import {useAppSelector} from "../../state/hooks";
+import {useAppSelector, useLiveThrottleMessage} from "../../state/hooks";
 import type {FormEvent, KeyboardEvent} from 'react';
 
 function RegistrationForm() {
@@ -37,6 +37,10 @@ function RegistrationForm() {
       socialUserRegistered, registeringUser: registering,
       authenticatingSocialUserAsync,
     } = account;
+    // throttle 429s: the wait is rebuilt from the absolute retryAt every second
+    const throttleUntil = useAppSelector((state) => state.account.throttleUntil);
+    const liveEmailError = useLiveThrottleMessage(emailError, throttleUntil);
+    const liveVerifError = useLiveThrottleMessage(verifError, throttleUntil);
 
     const setEmail = (e: FormEvent<HTMLInputElement>) => {
         setRegistrationEmail(e);
@@ -134,7 +138,7 @@ function RegistrationForm() {
                                         {emailError !== '' ? (
                                             <Form.Text
                                                 className={'text-danger text-start text-input-error d-block'}>
-                                                {emailError}
+                                                {liveEmailError}
                                             </Form.Text>
                                         ) : ''}
 
@@ -166,7 +170,7 @@ function RegistrationForm() {
                                             {verifError !== '' ? (
                                                 <Form.Text
                                                     className={'text-danger text-start text-input-error d-block'}>
-                                                    {verifError}
+                                                    {liveVerifError}
                                                 </Form.Text>
                                             ) : ''}
                                         </Form.Group>
