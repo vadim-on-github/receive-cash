@@ -1,7 +1,4 @@
 import axios from 'axios';
-import {deleteUser, getAuth, signInWithCustomToken, signOut} from 'firebase/auth';
-import {deleteDoc, doc, setDoc, updateDoc} from 'firebase/firestore';
-import {db} from '../firebase-config';
 import {store, accountActions, uiActions, LOGGING} from './store';
 import {validateEmail} from './utils';
 import {loginWithEmailPass} from './auth';
@@ -180,9 +177,8 @@ function emailChangeErrorPayload(error: string): EmailChangeFailedPayload {
 
 /**
  * phase 2 of the email change: verify the code emailed to the new address and
- * perform the switch. On success the pages are reassigned to the new uid, the
- * old users document and Firebase Auth user are deleted, and the session
- * moves to the new uid.
+ * perform the switch. The account's uid does not depend on the address, so on
+ * success nothing needs to move - the existing session simply continues.
  */
 export async function confirmNewEmail(currEmail: string, verifCode: string) {
   const confirmChange = function (): Promise<ChangeEmailResponse> {
@@ -226,47 +222,10 @@ export async function confirmNewEmail(currEmail: string, verifCode: string) {
   if (LOGGING) console.log(saveNewEmailResult);
 
   if (saveNewEmailResult.changed) {
-    const oldUid = getState().account.loggedInUser;
-    const newUid = saveNewEmailResult.new_uid!;
-
-    //reassign the pages' owner first - this is only allowed while still signed
-    //in as the old uid, because the rules require the caller to already be the
-    //document's owner
-    const changePageOwners = () => {
-      const promises: Promise<void>[] = [];
-      getState().userPages.userPages.filter(page => {
-        return page.id !== 'draft';
-      }).forEach(page => {
-        promises.push(updateDoc(doc(db, `pages/${page.id}`), {owner: newUid}));
-      });
-      return Promise.all(promises);
-    };
-    await changePageOwners();
-
-    //remove the old users document - allowed while signed in as the old uid
-    await deleteDoc(doc(db, `users/${oldUid}`));
-
-    //re-login with old uid & so we could delete it in firebase (have to be recently logged in order to delete a uid)
-    const auth = getAuth();
-    await signOut(auth);
-    await signInWithCustomToken(auth, saveNewEmailResult.tokenForOldUid!);
-    const user = auth.currentUser!;
-    await deleteUser(user);
-    await signOut(auth);
-
-    //create the new users document - the rules only allow it under the new uid
-    signInWithCustomToken(auth, saveNewEmailResult.token!).then(async () => {
-      await setDoc(doc(db, `users/${newUid}`), {
-        loginProvider: 'email and password',
-      });
-      dispatch(accountActions.sessionStarted({
-        uid: newUid,
-        provider: 'email and password',
-      }));
-      dispatch(accountActions.emailChangeSucceeded());
-    }).catch(() => {
-      console.error('Sign-in error');
-    });
+    // the account's uid is unrelated to its email address, so the switch
+    // rotates nothing: the Firebase session and every Firestore document stay
+    // exactly as they are - only the users row's lookup key changed server-side
+    dispatch(accountActions.emailChangeSucceeded());
   } else {
     dispatch(accountActions.emailChangeFailed(emailChangeErrorPayload(
       saveNewEmailResult.verif_error

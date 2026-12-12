@@ -3,6 +3,7 @@ header('Content-Type: application/json');
 require_once 'env.php';
 require_once 'db.php';
 require_once 'passwords.php';
+require_once 'uids.php';
 require_once 'lockout.php';
 require_once 'ipratelimit.php';
 require_once 'googleToken.php';
@@ -25,16 +26,13 @@ if (!$emailHash || !$pass) {
 $output = new stdClass();
 try {
   $conn = db_connect();
-  // locked_now / lock_seconds are computed by MySQL so PHP and DB timezones cannot disagree
-  $result = db_query(
+  // the client key is the account's random uid or a legacy md5 session key
+  $user = account_by_client_key(
     $conn,
-    "SELECT *, (lockedUntil IS NOT NULL AND lockedUntil > NOW()) AS locked_now,
-            TIMESTAMPDIFF(SECOND, NOW(), lockedUntil) AS lock_seconds
-     FROM users WHERE email = ?",
-    's',
-    [$emailHash]
-  )->get_result();
-  $user = $result->fetch_assoc();
+    $emailHash,
+    ', (lockedUntil IS NOT NULL AND lockedUntil > NOW()) AS locked_now,
+        TIMESTAMPDIFF(SECOND, NOW(), lockedUntil) AS lock_seconds'
+  );
 
   // active per-account lock: 429 BEFORE any password hashing or comparison
   $lockedResponse = lockout_active_response($user);
@@ -53,13 +51,20 @@ try {
   }
 
   // dual-path check: modern password_hash or legacy md5 (permanent) - see passwords.php
-  if ($user !== null && verify_user_password($conn, $emailHash, $user, $pass)) {
-    lockout_reset($conn, $emailHash, $user);
+  if ($user !== null && verify_user_password($conn, (string)$user['email'], $user, $pass)) {
+    lockout_reset($conn, (string)$user['email'], $user);
     $output->pass_correct = true;
-    $output->token = create_custom_token($emailHash);
+    // token for the account's random uid; a row still without one (never
+    // authenticated since the column was added) signs in under its md5 key,
+    // which this flow is about to delete together with the account
+    $tokenUid = (string)($user['uid'] ?? '');
+    if ($tokenUid === '') {
+      $tokenUid = $emailHash;
+    }
+    $output->token = create_custom_token($tokenUid);
   } else {
     if ($user !== null) {
-      lockout_register_failure($conn, $emailHash);
+      lockout_register_failure($conn, (string)$user['email']);
     }
     $output->pass_correct = false;
   }

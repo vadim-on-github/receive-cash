@@ -87,9 +87,15 @@ export interface LoginResponse {
   registered?: boolean;
   password_set?: boolean;
   pass_correct?: boolean;
+  /** the account's random uid - unrelated to the email address */
   uid?: string;
   /** Firebase custom token to exchange for a session */
   token?: string;
+  /** md5 email key of an account whose Firestore data still sits under it;
+   * present until the client completes the one-time migration and confirms it */
+  legacy_uid?: string;
+  /** Firebase custom token for legacy_uid, used by the migration only */
+  legacy_token?: string;
 }
 
 /** 429 throttle response (login lockout / per-IP backstop) */
@@ -125,11 +131,6 @@ export interface ChangeEmailRequestResponse {
 /** change_email.php phase 2 (confirm mode: verify the code, perform the switch) */
 export interface ChangeEmailResponse {
   changed?: boolean;
-  new_uid?: string;
-  /** Firebase custom token for the new email's uid */
-  token?: string;
-  /** Firebase custom token to re-sign-in with the old uid so it can be deleted */
-  tokenForOldUid?: string;
   error?: string;
   verif_error?: string;
   curr_email_error?: string;

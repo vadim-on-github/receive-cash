@@ -12,7 +12,7 @@ import {
   type User,
 } from 'firebase/auth';
 import axios from 'axios';
-import {doc, getDoc, setDoc, writeBatch} from 'firebase/firestore';
+import {collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where, writeBatch} from 'firebase/firestore';
 import {db} from '../firebase-config';
 import {store, accountActions, uiActions, pageActions, userPagesActions, LOGGING} from './store';
 import {validateEmail} from './utils';
@@ -143,13 +143,14 @@ export function logOut(): Promise<void> {
 }
 
 export async function loginWithEmailPass() {
-  const login = function (): Promise<LoginResponse> {
+  const postLogin = function (overrides: {email?: string; pass?: string; migrationDone?: boolean} = {}): Promise<LoginResponse> {
     return new Promise(function (resolve, reject) {
       const {loginEmail, loginPass} = getState().account;
-      const data = {
-        email: loginEmail,
-        pass: loginPass,
+      const data: Record<string, string | number> = {
+        email: overrides.email ?? loginEmail,
+        pass: overrides.pass ?? loginPass,
       };
+      if (overrides.migrationDone) data.migrationDone = 1;
       axios<LoginResponse>({
         url: import.meta.env.VITE_AUTH_HOST + '/login.php',
         method: 'post',
@@ -176,7 +177,7 @@ export async function loginWithEmailPass() {
   dispatch(accountActions.loginStarted());
   let loginResult: LoginResponse;
   try {
-    loginResult = await login();
+    loginResult = await postLogin();
   } catch (error) {
     // 429 from the login lockout / per-IP backstop carries {error, retryAt};
     // the login form renders a live countdown from the absolute timestamp
@@ -196,6 +197,30 @@ export async function loginWithEmailPass() {
   if (loginResult.registered) {
     if (loginResult.password_set) {
       if (loginResult.pass_correct) {
+        if (loginResult.legacy_uid) {
+          // one-time migration: this account still identifies itself publicly
+          // by the md5 of its email address - move its Firestore data to the
+          // random uid the backend has just assigned before opening the
+          // session under it. The credentials are captured before the
+          // migration because its sign-ins clear the form state.
+          const credentials = {email: getState().account.loginEmail, pass: getState().account.loginPass};
+          const migrated = await migrateLegacyUid(loginResult.legacy_uid, loginResult);
+          if (!migrated) {
+            dispatch(accountActions.loggedOut());
+            dispatch(accountActions.loginPassErrorSet('Something went wrong :('));
+            dispatch(accountActions.loginFinished());
+            return false;
+          }
+          // tell the backend the Firestore side is done; it then stops
+          // offering the legacy uid. On failure the first response still
+          // carries a valid session - the backend flag simply clears on the
+          // next login.
+          try {
+            loginResult = await postLogin({...credentials, migrationDone: true});
+          } catch {
+            // keep the first response
+          }
+        }
         signIntoFirebase(loginResult.token!).then(() => {
           const {savePageIntent} = getState().ui;
           dispatch(accountActions.sessionStarted({
@@ -249,6 +274,50 @@ export function signIntoFirebase(token: string): Promise<boolean> {
         // ...
       });
   });
+}
+
+/**
+ * one-time migration for accounts that still identify themselves publicly by
+ * the md5 of their email address: reassigns the pages to the account's new
+ * random uid, drops the legacy users document and Firebase Auth user, and
+ * creates the users document under the new uid. The owner-scoped writes run
+ * while signed in as the legacy uid - the security rules reserve them to the
+ * document's current owner - and the app is left signed out afterwards.
+ * Returns false when anything failed; the backend keeps offering the legacy
+ * uid until the migration is confirmed, so the next login simply reruns it
+ * (already-migrated pages no longer match the legacy query, the legacy users
+ * document delete and the legacy Firebase user delete are no-ops then).
+ */
+async function migrateLegacyUid(legacyUid: string, loginResult: LoginResponse): Promise<boolean> {
+  const auth = getAuth();
+  const newUid = loginResult.uid!;
+  try {
+    await signInWithCustomToken(auth, loginResult.legacy_token!);
+    // reassign the pages first - this is only allowed while still signed in
+    // as the legacy uid, because the rules require the caller to already be
+    // the document's owner
+    const legacyPages = await getDocs(query(collection(db, 'pages'), where('owner', '==', legacyUid)));
+    await Promise.all(legacyPages.docs.map((page) => updateDoc(page.ref, {owner: newUid})));
+
+    // legacy users document and Firebase Auth user: deleted while the legacy
+    // session is the current one (own document, recent login)
+    await deleteDoc(doc(db, 'users', legacyUid));
+    await deleteUser(auth.currentUser!);
+    await signOut(auth);
+
+    // the new users document can only be created under the new uid
+    await signInWithCustomToken(auth, loginResult.token!);
+    await setDoc(doc(db, `users/${newUid}`), {
+      loginProvider: 'email and password',
+    });
+    await signOut(auth);
+    return true;
+  } catch (error) {
+    console.error('Account uid migration failed');
+    console.error(error);
+    await signOut(auth).catch(() => undefined);
+    return false;
+  }
 }
 
 export async function deleteAccount(password?: string) {

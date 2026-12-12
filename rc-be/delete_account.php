@@ -3,6 +3,7 @@ header('Content-Type: application/json');
 require_once 'env.php';
 require_once 'db.php';
 require_once 'passwords.php';
+require_once 'uids.php';
 require_once 'lockout.php';
 require_once 'ipratelimit.php';
 
@@ -14,16 +15,15 @@ try {
 
   $emailHash = (string)($_POST['emailHash'] ?? '');
   $pass = (string)($_POST['pass'] ?? '');
-  // locked_now / lock_seconds are computed by MySQL so PHP and DB timezones cannot disagree
-  $result = db_query(
+  // the client key is the account's random uid or a legacy md5 session key;
+  // locked_now / lock_seconds are computed by MySQL so PHP and DB timezones
+  // cannot disagree
+  $user = account_by_client_key(
     $conn,
-    "SELECT *, (lockedUntil IS NOT NULL AND lockedUntil > NOW()) AS locked_now,
-            TIMESTAMPDIFF(SECOND, NOW(), lockedUntil) AS lock_seconds
-     FROM users WHERE email = ?",
-    's',
-    [$emailHash]
-  )->get_result();
-  $user = $result->fetch_assoc();
+    $emailHash,
+    ', (lockedUntil IS NOT NULL AND lockedUntil > NOW()) AS locked_now,
+        TIMESTAMPDIFF(SECOND, NOW(), lockedUntil) AS lock_seconds'
+  );
 
   // active per-account lock: 429 BEFORE any password hashing or comparison
   $lockedResponse = lockout_active_response($user);
@@ -42,14 +42,14 @@ try {
   }
 
   // dual-path check: modern password_hash or legacy md5 (permanent) - see passwords.php
-  if ($user !== null && verify_user_password($conn, $emailHash, $user, $pass)) {
+  if ($user !== null && verify_user_password($conn, (string)$user['email'], $user, $pass)) {
     // a successful password check resets the lockout counters before the delete
-    lockout_reset($conn, $emailHash, $user);
-    db_query($conn, 'DELETE FROM users WHERE email = ?', 's', [$emailHash]);
+    lockout_reset($conn, (string)$user['email'], $user);
+    db_query($conn, 'DELETE FROM users WHERE id = ?', 'i', [(int)$user['id']]);
     $output->deleted = true;
   } else {
     if ($user !== null) {
-      lockout_register_failure($conn, $emailHash);
+      lockout_register_failure($conn, (string)$user['email']);
     }
     $output->user_not_found = true;
   }

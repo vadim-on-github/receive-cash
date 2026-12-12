@@ -11,6 +11,8 @@ Use the following table name and structure
 CREATE TABLE `users` (
   `id` int NOT NULL AUTO_INCREMENT,
   `email` text NOT NULL,
+  `uid` varchar(32) DEFAULT NULL,
+  `uid_migrated` tinyint(1) NOT NULL DEFAULT 0,
   `password` text CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci,
   `password_hash` varchar(255) DEFAULT NULL,
   `verif_code` tinytext NOT NULL,
@@ -27,19 +29,10 @@ CREATE TABLE `users` (
   `email_change_code` tinytext DEFAULT NULL,
   `email_change_expires_at` datetime DEFAULT NULL,
   `email_change_misses` int NOT NULL DEFAULT 0,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uid` (`uid`)
 ) ENGINE=InnoDB AUTO_INCREMENT=161 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 ```
-
-The `password` and `password_hash` columns serve two coexisting password formats.
-`password_hash` is the current one (PHP `password_hash`, bcrypt/argon2id): every
-new, changed or reset password is stored there. The legacy `password` column
-holds the unsalted md5 hashes of accounts created before that change and is
-kept **permanently** — there is no expiry, no forced reset and no planned column
-drop. When a legacy account passes a password check, its row is transparently
-upgraded to `password_hash` and the md5 column is nulled; accounts that never
-log in keep authenticating through the md5 path indefinitely. The dual-path
-logic lives only in `rc-be/passwords.php`.
 
 ## Prepare Firestore database
 
@@ -59,12 +52,6 @@ Deploy them with the Firebase CLI:
 1. `npm install -g firebase-tools`
 2. `firebase login`
 3. from the repo root: `firebase deploy --only firestore:rules --project <your-project-id>`
-
-Deploy order matters: ship the frontend build **first**, then deploy the rules.
-Older frontend builds read whole collections (`users`, `pages`) and those reads
-start failing the moment the rules go live — the current code reads only single
-documents and owner-scoped queries. When syncing production and local
-environments, always follow that order.
 
 ## Set environment variables
 

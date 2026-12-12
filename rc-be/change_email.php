@@ -3,10 +3,10 @@ header('Content-Type: application/json');
 require_once 'env.php';
 require_once 'db.php';
 require_once 'passwords.php';
+require_once 'uids.php';
 require_once 'codes.php';
 require_once 'lockout.php';
 require_once 'ipratelimit.php';
-require_once 'googleToken.php';
 require_once 'sendEmail.php';
 
 //database
@@ -39,7 +39,26 @@ try {
     return;
   }
   $currEmailHash = md5($currEmail);
-  if ($currEmailHash !== $uid) {
+  // the client key is the account's random uid (current clients) or a legacy
+  // md5 session key (sessions opened before the uid switch); whichever row it
+  // resolves to, the supplied current email must be that account's actual
+  // current address. One lookup feeds both phases - it carries the computed
+  // columns each of them needs.
+  $user = account_by_client_key(
+    $conn,
+    $uid,
+    ', (lockedUntil IS NOT NULL AND lockedUntil > NOW()) AS locked_now,
+            TIMESTAMPDIFF(SECOND, NOW(), lockedUntil) AS lock_seconds, '
+      . code_resend_wait_sql()
+      . ', (email_change_expires_at IS NOT NULL AND email_change_expires_at > NOW()) AS code_fresh'
+  );
+  if ($user === null) {
+    $output->curr_email_error = "Couldn't find the current email in the system";
+    echo json_encode($output);
+    return;
+  }
+  if ((string)$user['email'] !== $currEmailHash) {
+    // the session's account is not the address the form supplied
     $output->curr_email_error = 'Wrong current email';
     echo json_encode($output);
     return;
@@ -55,21 +74,8 @@ try {
       return;
     }
 
-    $result = db_query(
-      $conn,
-      'SELECT *, (lockedUntil IS NOT NULL AND lockedUntil > NOW()) AS locked_now,
-              TIMESTAMPDIFF(SECOND, NOW(), lockedUntil) AS lock_seconds, '
-        . code_resend_wait_sql() . ' FROM users WHERE email = ?',
-      's',
-      [$currEmailHash]
-    )->get_result();
-    $rows_num = $result->num_rows;
-    if ($rows_num === 0) {
-      $output->curr_email_error = "Couldn't find the current email in the system";
-      echo json_encode($output);
-      return;
-    }
-    $user = $result->fetch_assoc();
+    // the row was already fetched above, with the lockout and resend-wait
+    // columns this phase reads
 
     // active per-account lock: 429 BEFORE any password hashing or comparison
     // (mirrors change_password.php and the login)
@@ -161,20 +167,7 @@ try {
     return;
   }
 
-  $result = db_query(
-    $conn,
-    "SELECT *, (email_change_expires_at IS NOT NULL AND email_change_expires_at > NOW()) AS code_fresh
-     FROM users WHERE email = ?",
-    's',
-    [$currEmailHash]
-  )->get_result();
-  $rows_num = $result->num_rows;
-  if ($rows_num === 0) {
-    $output->curr_email_error = "Couldn't find the current email in the system";
-    echo json_encode($output);
-    return;
-  }
-  $user = $result->fetch_assoc();
+  // the row was already fetched above, with code_fresh computed for this phase
 
   $pendingEmailHash = (string)($user['pending_email'] ?? '');
   $storedCode = (string)($user['email_change_code'] ?? '');
@@ -226,12 +219,10 @@ try {
     $currEmail
   );
 
+  // the account's uid is unrelated to the address, so the switch rotates
+  // nothing: the Firebase session and every Firestore document stay exactly
+  // as they are - only the users row's lookup key changed
   $output->changed = true;
-  $output->new_uid = $pendingEmailHash;
-  $output->token = create_custom_token($pendingEmailHash);
-  // the frontend re-signs in as the old uid with it to satisfy Firebase's
-  // "recent login" requirement before deleting the old Firebase Auth user
-  $output->tokenForOldUid = create_custom_token($currEmailHash);
   echo json_encode($output);
   return;
   //endregion

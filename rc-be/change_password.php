@@ -3,6 +3,7 @@ header('Content-Type: application/json');
 require_once 'env.php';
 require_once 'db.php';
 require_once 'passwords.php';
+require_once 'uids.php';
 require_once 'lockout.php';
 require_once 'ipratelimit.php';
 require_once 'sendEmail.php';
@@ -13,17 +14,15 @@ try {
   $conn = db_connect();
   $uid = (string)($_POST['uid'] ?? '');
   $currPass = (string)($_POST['currPass'] ?? '');
-  // locked_now / lock_seconds are computed by MySQL so PHP and DB timezones cannot disagree
-  $result = db_query(
+  // the client key is the account's random uid or a legacy md5 session key;
+  // locked_now / lock_seconds are computed by MySQL so PHP and DB timezones
+  // cannot disagree
+  $user = account_by_client_key(
     $conn,
-    "SELECT *, (lockedUntil IS NOT NULL AND lockedUntil > NOW()) AS locked_now,
-            TIMESTAMPDIFF(SECOND, NOW(), lockedUntil) AS lock_seconds
-     FROM users WHERE email = ?",
-    's',
-    [$uid]
-  )->get_result();
-  $rows_num = $result->num_rows;
-  $user = $result->fetch_assoc();
+    $uid,
+    ', (lockedUntil IS NOT NULL AND lockedUntil > NOW()) AS locked_now,
+        TIMESTAMPDIFF(SECOND, NOW(), lockedUntil) AS lock_seconds'
+  );
 
   // active per-account lock: 429 BEFORE any password hashing or comparison
   $lockedResponse = lockout_active_response($user);
@@ -41,9 +40,12 @@ try {
     return;
   }
 
-  if ($rows_num > 0) {
+  if ($user !== null) {
+    // every write binds to the row's own md5 email key - with a random uid
+    // the client-supplied key is not it
+    $accountKey = (string)$user['email'];
     // dual-path check: modern password_hash or legacy md5 (permanent) - see passwords.php
-    if (verify_user_password($conn, $uid, $user, $currPass)) {
+    if (verify_user_password($conn, $accountKey, $user, $currPass)) {
       $newPass = (string)($_POST['newPass'] ?? '');
       // password = NULL only matters for legacy md5 rows (column retirement);
       // clearing any pending reset code means a password change also revokes
@@ -53,10 +55,10 @@ try {
         $conn,
         "UPDATE users SET password_hash = ?, password = NULL, pass_reset_code = '', pass_reset_code_expires_at = NULL WHERE email = ?",
         'ss',
-        [new_password_hash($newPass), $uid]
+        [new_password_hash($newPass), $accountKey]
       );
       // a successful password change resets the lockout counters
-      lockout_reset($conn, $uid, $user);
+      lockout_reset($conn, $accountKey, $user);
       /*$email_sent = send_email(
         'Password changed - Receive.cash',
         'Your password has been changed',
@@ -70,7 +72,7 @@ try {
       echo json_encode($output);
       return;
     } else {
-      lockout_register_failure($conn, $uid);
+      lockout_register_failure($conn, $accountKey);
       $output->error = "Current password incorrect";
       $output->changed = false;
       echo json_encode($output);

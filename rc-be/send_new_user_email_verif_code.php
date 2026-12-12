@@ -29,6 +29,7 @@ if (!$email) {
 require_once 'env.php';
 require_once 'db.php';
 require_once 'passwords.php';
+require_once 'uids.php';
 require_once 'codes.php';
 require_once 'lockout.php';
 require_once 'ipratelimit.php';
@@ -59,11 +60,13 @@ try {
     $verif_code = generate_code(SIGNUP_CODE_LENGTH);
 
     if ($rows_num === 0) {
+        // every row is born with its random public uid and marked migrated -
+        // nothing of a new account is ever published under the md5 key
         db_query(
             $conn,
-            'INSERT INTO users(email, verif_code, verif_code_expires_at, last_code_sent_at) VALUES(?, ?, NOW() + INTERVAL 10 MINUTE, NOW())',
-            'ss',
-            [$email_hash, $verif_code]
+            'INSERT INTO users(email, uid, uid_migrated, verif_code, verif_code_expires_at, last_code_sent_at) VALUES(?, ?, 1, ?, NOW() + INTERVAL 10 MINUTE, NOW())',
+            'sss',
+            [$email_hash, generate_account_uid(), $verif_code]
         );
         $output->user_created = true;
         $email_sent = send_email('Email verification - Receive.cash', 'Enter this code during registration:<br /><br /><strong>' . $verif_code . '</strong>', $email);

@@ -3,6 +3,7 @@ header('Content-Type: application/json');
 require_once 'env.php';
 require_once 'db.php';
 require_once 'passwords.php';
+require_once 'uids.php';
 require_once 'lockout.php';
 require_once 'ipratelimit.php';
 require_once 'googleToken.php';
@@ -14,6 +15,10 @@ foreach ($post_data as $data) {
     $email = urldecode(substr($data, 6));
   } elseif (strpos($data, 'pass=') === 0) {
     $pass = urldecode(substr($data, 5));
+  } elseif (strpos($data, 'migrationDone=') === 0) {
+    // set by the client on the round-trip that confirms its one-time
+    // legacy-uid migration (same credentials, password-checked again here)
+    $migrationDone = urldecode(substr($data, 14));
   }
 }
 
@@ -83,9 +88,32 @@ try {
           [$emailHash]
         );
       }
+
+      // public identity: the account's random uid, generated here for rows
+      // created before the column existed - it is what the Firebase Auth user
+      // and every public page's owner field carry
+      $accountUid = account_ensure_uid($conn, $user);
+
+      // one-time legacy migration: while uid_migrated is 0 the account's
+      // Firestore data still sits under the md5 email key, so the response
+      // also carries a token for that uid. The client moves the data and
+      // confirms by re-posting the same credentials with migrationDone, which
+      // flips the flag here - the completion signal is password-checked, not
+      // client-trusted state. Until then every login re-offers the legacy uid,
+      // so a migration interrupted anywhere simply reruns on the next one.
+      $needsUidMigration = empty($user['uid_migrated']);
+      if ($needsUidMigration && !empty($migrationDone)) {
+        db_query($conn, 'UPDATE users SET uid_migrated = 1 WHERE id = ?', 'i', [(int)$user['id']]);
+        $needsUidMigration = false;
+      }
+
       $output->pass_correct = true;
-      $output->uid = $emailHash;
-      $output->token = create_custom_token($emailHash);
+      $output->uid = $accountUid;
+      $output->token = create_custom_token($accountUid);
+      if ($needsUidMigration) {
+        $output->legacy_uid = $user['email'];
+        $output->legacy_token = create_custom_token($user['email']);
+      }
     } else {
       lockout_register_failure($conn, $emailHash);
       $output->pass_correct = false;

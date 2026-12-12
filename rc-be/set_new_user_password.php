@@ -3,6 +3,7 @@ header('Content-Type: application/json');
 require_once 'env.php';
 require_once 'db.php';
 require_once 'passwords.php';
+require_once 'uids.php';
 require_once 'codes.php';
 require_once 'sendEmail.php';
 require_once 'googleToken.php';
@@ -39,18 +40,25 @@ try {
     $codeCorrect = $verifCodeStored !== '' && hash_equals($verifCodeStored, (string)$verifCode);
 
     if ($rows_num === 1 && !empty($user['code_fresh']) && $codeCorrect) {
+        // the account is born with its random public uid (rows may predate the
+        // column) and is born migrated: nothing of it was ever published
+        // under the md5 key, so no legacy-uid round-trip is needed
+        $accountUid = (string)($user['uid'] ?? '');
+        if ($accountUid === '') {
+            $accountUid = generate_account_uid();
+        }
         // single use: set the password and clear the code in the same write;
         // password = NULL only matters for legacy md5 rows (column retirement)
         db_query(
             $conn,
-            "UPDATE users SET password_hash = ?, password = NULL, verif_code = '', verif_code_expires_at = NULL WHERE email = ?",
-            'ss',
-            [new_password_hash($password), $emailHash]
+            "UPDATE users SET password_hash = ?, password = NULL, verif_code = '', verif_code_expires_at = NULL, uid = ?, uid_migrated = 1 WHERE email = ?",
+            'sss',
+            [new_password_hash($password), $accountUid, $emailHash]
         );
         $output->verified = true;
         $output->password_set = true;
-        $output->uid = $emailHash;
-        $output->firebase_token = create_custom_token($emailHash);
+        $output->uid = $accountUid;
+        $output->firebase_token = create_custom_token($accountUid);
         $email_sent = send_email(
             'Account created - Receive.cash',
             'Thank you for creating an account! Enjoy receiving cash!',
