@@ -150,6 +150,10 @@ export async function saveNewEmail(currEmail: string, newEmail: string, password
   if (LOGGING) console.log(requestResult);
 
   if (requestResult.change_code_sent) {
+    // the request phase is over: release the in-flight flag, otherwise the
+    // Confirm button stays disabled ('loading') and the modal refuses to
+    // close for as long as the code step is shown
+    dispatch(accountActions.emailChangeFinished());
     dispatch(accountActions.emailChangeCodeSentSet(true));
     return;
   }
