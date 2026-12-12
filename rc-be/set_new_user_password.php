@@ -20,6 +20,16 @@ if (!$email || !$password || !$verifCode) {
     echo json_encode($output);
     return;
 }
+// password policy: checked before any database work or code comparison, so
+// the answer never depends on the account - a short password cannot be used
+// to probe the verification code, and no code miss is registered for it
+$policyError = password_policy_error((string)$password);
+if ($policyError !== null) {
+    http_response_code(400);
+    $output->error = $policyError;
+    echo json_encode($output);
+    return;
+}
 try {
     $conn = db_connect();
     $emailHash = md5($email);

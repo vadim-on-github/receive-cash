@@ -26,6 +26,29 @@ function new_password_hash(string $plainPass): string
 
 //endregion
 
+//region Password policy
+
+/** the shortest password any endpoint accepts (in bytes) */
+const MIN_PASSWORD_LENGTH = 3;
+
+/**
+ * the whole password policy: non-empty and at least MIN_PASSWORD_LENGTH
+ * characters. Every endpoint that WRITES a password (change_password.php,
+ * reset_password.php, set_new_user_password.php) must run this before
+ * hashing - an accepted empty password would lock its owner out for good,
+ * because login.php refuses empty passwords. Returns an error message for
+ * the client, or null when the password is acceptable.
+ */
+function password_policy_error(string $plainPass): ?string
+{
+    if (strlen($plainPass) < MIN_PASSWORD_LENGTH) {
+        return 'Password must be at least ' . MIN_PASSWORD_LENGTH . ' characters';
+    }
+    return null;
+}
+
+//endregion
+
 //region Enumeration-neutral padding
 
 /**

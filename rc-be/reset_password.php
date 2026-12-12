@@ -36,6 +36,11 @@ if (!isset($email)) {
   $missing = 'No verification code provided';
 } elseif (!isset($newPass)) {
   $missing = 'No password provided';
+} else {
+  // password policy: checked before any database work, so the answer never
+  // depends on the account or the code - a short password cannot be used to
+  // probe either, and no verification-code miss is registered for it
+  $missing = password_policy_error((string)$newPass);
 }
 if ($missing !== null) {
   http_response_code(400);

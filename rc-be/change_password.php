@@ -47,6 +47,19 @@ try {
     // dual-path check: modern password_hash or legacy md5 (permanent) - see passwords.php
     if (verify_user_password($conn, $accountKey, $user, $currPass)) {
       $newPass = (string)($_POST['newPass'] ?? '');
+      // password policy: an empty or too-short password must never reach the
+      // database - login.php refuses empty passwords, so such an account could
+      // never log in again. This is not a credential miss (the current
+      // password was correct), so no lockout counter is touched and the
+      // pending change simply stays put
+      $policyError = password_policy_error($newPass);
+      if ($policyError !== null) {
+        http_response_code(400);
+        $output->error = $policyError;
+        $output->changed = false;
+        echo json_encode($output);
+        return;
+      }
       // password = NULL only matters for legacy md5 rows (column retirement);
       // clearing any pending reset code means a password change also revokes
       // outstanding reset tokens - an unused code must not outlive the
