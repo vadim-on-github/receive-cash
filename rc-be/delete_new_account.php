@@ -23,10 +23,12 @@ try {
   $userCount = $result->num_rows;
   if ($userCount) {
     db_query($conn, 'DELETE FROM users WHERE email = ? AND password IS NULL AND password_hash IS NULL', 's', [$email_hash]);
-    $output->deleted = true;
-  } else {
-    $output->user_not_found = true;
   }
+  // one answer for a cancelled registration and an unknown address alike:
+  // after this call no passwordless row for the address exists either way -
+  // a differing response would report which addresses have an in-progress
+  // registration
+  $output->deleted = true;
 } catch (Throwable $e) {
   http_response_code(500);
   $output->error = 'Internal server error';

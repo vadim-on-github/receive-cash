@@ -68,7 +68,9 @@ try {
   if ($user === null) {
     // 3) unknown email: the IDENTICAL generic invalid-credentials response a
     //    wrong password gets (no enumeration, no counter - there is no row to
-    //    count on)
+    //    count on). The dummy verify burns the hashing time a real check
+    //    costs, so the unknown row is not given away by timing either.
+    password_verify_dummy($pass);
     $output->password_set = true;
     $output->pass_correct = false;
   } elseif (!user_has_password($user)) {

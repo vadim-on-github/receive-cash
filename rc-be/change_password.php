@@ -79,7 +79,11 @@ try {
       return;
     }
   } else {
-    $output->error = "Couldn't find the user to change the password for";
+    // no row for the client key: answer exactly like a wrong password (the
+    // same body, and a dummy verify burning the same hashing time) so the
+    // endpoint cannot confirm whether a guessed key belongs to an account
+    password_verify_dummy($currPass);
+    $output->error = 'Current password incorrect';
     $output->changed = false;
     echo json_encode($output);
     return;

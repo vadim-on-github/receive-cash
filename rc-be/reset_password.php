@@ -59,7 +59,6 @@ try {
   $rows_num = $result->num_rows;
 
   if ($rows_num === 1) {
-    $output->user_found = true;
     $user = $result->fetch_assoc();
     $storedCode = (string)($user['pass_reset_code'] ?? '');
     $codeCorrect = $storedCode !== '' && hash_equals($storedCode, (string)$verif_code);
@@ -87,7 +86,9 @@ try {
       $output->verif_code_correct = false;
     }
   } else {
-    $output->user_found = false;
+    // unknown address: the same body a stored code that does not match gets -
+    // the response must not separate registered from unknown addresses
+    $output->verif_code_correct = false;
   }
 } catch (Throwable $e) {
   http_response_code(500);

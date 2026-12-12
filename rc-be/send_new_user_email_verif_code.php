@@ -68,7 +68,6 @@ try {
             'sss',
             [$email_hash, generate_account_uid(), $verif_code]
         );
-        $output->user_created = true;
         $email_sent = send_email('Email verification - Receive.cash', 'Enter this code during registration:<br /><br /><strong>' . $verif_code . '</strong>', $email);
         if ($email_sent) {
             $output->email_sent = true;
@@ -85,6 +84,14 @@ try {
             return;
         }
 
+        // password_set: the registration form offers a login instead. This is
+        // the deliberately KEPT enumeration residual of the signup flow (the
+        // response says the address is registered and has a password) - the
+        // owner chose the "log in instead" convenience over a neutral
+        // response that would leave a password-account holder waiting for a
+        // code email that never comes. user_created / user_already_present
+        // (new vs in-progress registration) were removed: nothing reads them
+        // and they told registered-ness apart.
         $output->password_set = user_has_password($user); // covers both hash generations (legacy md5 rows count)
 
         if (!$output->password_set) {
@@ -95,7 +102,6 @@ try {
                 'ss',
                 [$verif_code, $email_hash]
             );
-            $output->user_already_present = true;
 
             $email_sent = send_email('Email verification - Receive.cash', 'Enter this code during registration:<br /><br /><strong>' . $verif_code . '</strong>', $email);
             if ($email_sent) {

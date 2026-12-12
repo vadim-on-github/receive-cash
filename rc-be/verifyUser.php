@@ -55,7 +55,10 @@ try {
             $output->verif_error = 'Wrong code';
         }
     } else {
-        $output->cannot_find_user_to_verify = true;
+        // unknown address: the same body a wrong code gets - the response must
+        // not separate registered from unknown addresses
+        $output->verified = false;
+        $output->verif_error = 'Wrong code';
     }
 } catch (Throwable $e) {
     http_response_code(500);

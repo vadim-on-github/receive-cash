@@ -65,6 +65,11 @@ try {
   } else {
     if ($user !== null) {
       lockout_register_failure($conn, (string)$user['email']);
+    } else {
+      // unknown key: burn the hashing time a real check costs, so the missing
+      // row is not given away by timing (the response is already the generic
+      // pass_correct = false a wrong password gets)
+      password_verify_dummy($pass);
     }
     $output->pass_correct = false;
   }

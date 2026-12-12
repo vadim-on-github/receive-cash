@@ -52,17 +52,10 @@ try {
       . code_resend_wait_sql()
       . ', (email_change_expires_at IS NOT NULL AND email_change_expires_at > NOW()) AS code_fresh'
   );
-  if ($user === null) {
-    $output->curr_email_error = "Couldn't find the current email in the system";
-    echo json_encode($output);
-    return;
-  }
-  if ((string)$user['email'] !== $currEmailHash) {
-    // the session's account is not the address the form supplied
-    $output->curr_email_error = 'Wrong current email';
-    echo json_encode($output);
-    return;
-  }
+  // the row's existence and the address match are checked inside each phase,
+  // answered with the generic failure that phase's wrong-credential path
+  // produces: an unauthenticated caller must not be able to separate "no such
+  // account" from "wrong password" (request) or "wrong code" (confirm)
 
   if (!$confirming) {
     //region Request phase - email the code to the new address
@@ -86,8 +79,42 @@ try {
       return;
     }
 
-    // minimum 60 s between sends to the same address, before any email and
-    // before any password hashing (mirrors the login lockout order)
+    //password correct? Every failure this phase produces before a code is
+    //stored is answered with the SAME wrong-password body, so the phase cannot
+    //be used to test whether a third-party address is registered:
+    //  - no row for the client key, or the supplied current email is not that
+    //    account's address: generic answer, plus a dummy verify burning the
+    //    hashing time a real check costs (a wrong address must not answer
+    //    faster than a wrong password)
+    //  - wrong password: counted towards the account lockout, exactly as in
+    //    the login - without this the request phase would be an uncounted
+    //    password-guessing channel
+    //  the uniqueness and resend-wait checks used to run before this and were
+    //  what let a caller probe registration without any password; they only
+    //  run after a correct password now
+    $password = (string)($_POST['password'] ?? '');
+    if ($user === null || (string)$user['email'] !== $currEmailHash) {
+      password_verify_dummy($password);
+      $output->password_error = 'Wrong password';
+      echo json_encode($output);
+      return;
+    }
+    //dual-path check: modern password_hash or legacy md5 (permanent) - see passwords.php
+    if (!verify_user_password($conn, $currEmailHash, $user, $password)) {
+      lockout_register_failure($conn, $currEmailHash);
+      $output->password_error = 'Wrong password';
+      echo json_encode($output);
+      return;
+    }
+    //✅️
+
+    // a correct password is a successful authentication: clear any lockout
+    // state, same as the other password-checking endpoints
+    lockout_reset($conn, $currEmailHash, $user);
+
+    // minimum 60 s between sends to the same address - reachable only with a
+    // correct password, so the 429 cannot betray registered-ness to anyone
+    // else
     if (!empty($user['resend_wait'])) {
       http_response_code(429);
       echo json_encode(throttle_response((int)$user['resend_wait'], 'Too many code requests.'));
@@ -113,23 +140,6 @@ try {
       return;
     }
     //✅️
-
-    //password correct? (the current-email row was already fetched above)
-    //dual-path check: modern password_hash or legacy md5 (permanent) - see passwords.php
-    if (!verify_user_password($conn, $currEmailHash, $user, (string)($_POST['password'] ?? ''))) {
-      // a wrong password counts towards the account lockout, exactly as in the
-      // login - without this the email-change request phase would be an
-      // uncounted password-guessing channel
-      lockout_register_failure($conn, $currEmailHash);
-      $output->password_error = 'Wrong password';
-      echo json_encode($output);
-      return;
-    }
-    //✅️
-
-    // a correct password is a successful authentication: clear any lockout
-    // state, same as the other password-checking endpoints
-    lockout_reset($conn, $currEmailHash, $user);
 
     // store the pending change: the confirm step must be bound to the address
     // the code was emailed to, not to whatever the client resubmits later;
@@ -164,6 +174,16 @@ try {
   if ($ipBlockedFor > 0) {
     http_response_code(429);
     echo json_encode(throttle_response($ipBlockedFor, 'Too many attempts.'));
+    return;
+  }
+
+  // no row for the client key, or the supplied current email is not that
+  // account's address: answer exactly like a wrong or expired code, so this
+  // phase cannot confirm registered-ness either (a registered account with a
+  // wrong code gets the same body below)
+  if ($user === null || (string)$user['email'] !== $currEmailHash) {
+    $output->verif_error = 'Wrong or expired verification code';
+    echo json_encode($output);
     return;
   }
 

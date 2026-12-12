@@ -26,6 +26,26 @@ function new_password_hash(string $plainPass): string
 
 //endregion
 
+//region Enumeration-neutral padding
+
+/**
+ * a fixed bcrypt hash of a random string nobody knows, generated once with
+ * PASSWORD_DEFAULT on the production server, so its cost matches the hashes
+ * new_password_hash() writes. password_verify_dummy() burns the same hashing
+ * time a real check costs: endpoints that answer an unknown account with the
+ * wrong-password response must not give the absence of a row away by the
+ * absence of the hashing work (response shapes and timing must match).
+ */
+const DUMMY_PASSWORD_HASH = '$2y$12$FjIXxGwsw9skjTlvEP6GDePOYc/Ns3uXO3sieqkhTBP8NY21xxpRa';
+
+/** run a password_verify() against a fixed hash - no result, timed like a real check */
+function password_verify_dummy(string $plainPass): void
+{
+    password_verify($plainPass, DUMMY_PASSWORD_HASH);
+}
+
+//endregion
+
 //region Legacy md5 support (permanent)
 
 /**
@@ -65,6 +85,10 @@ function verify_user_password(mysqli $conn, string $emailHash, ?array $user, str
         );
         return true;
     }
+    // miss on a legacy (or passwordless) row: burn the bcrypt time a modern
+    // check costs, so a legacy account is not identifiable by the speed of a
+    // failed check (its md5 comparison alone is microseconds)
+    password_verify_dummy($plainPass);
     return false;
 }
 

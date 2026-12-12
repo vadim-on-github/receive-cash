@@ -143,15 +143,13 @@ export interface ResetCodeRequestResponse {
   requested?: boolean;
 }
 
-/** verify_password_reset_code.php */
+/** verify_password_reset_code.php - neutral: unknown addresses answer like wrong codes */
 export interface VerifyResetCodeResponse {
-  user_found?: boolean;
   verif_code_correct?: boolean;
 }
 
-/** reset_password.php */
+/** reset_password.php - neutral: unknown addresses answer like wrong codes */
 export interface ResetPasswordResponse {
-  user_found?: boolean;
   verif_code_correct?: boolean;
   password_reset?: boolean;
 }
@@ -159,18 +157,16 @@ export interface ResetPasswordResponse {
 /** send_new_user_email_verif_code.php */
 export interface SendNewUserVerifCodeResponse {
   registered?: boolean;
+  /** the one deliberate enumeration residual: says the address is registered and has a password, so the form can offer a login */
   password_set?: boolean;
-  user_created?: boolean;
-  user_already_present?: boolean;
   email_sent?: boolean;
   email_error?: string;
 }
 
-/** verifyUser.php */
+/** verifyUser.php - neutral: unknown addresses answer like wrong codes */
 export interface VerifyUserResponse {
   verified?: boolean;
   verif_error?: string;
-  cannot_find_user_to_verify?: boolean;
 }
 
 /** set_new_user_password.php */
@@ -186,10 +182,9 @@ export interface SetNewUserPassResponse {
   email_error?: string;
 }
 
-/** delete_new_account.php */
+/** delete_new_account.php - neutral: unknown addresses answer like cancelled registrations */
 export interface DeleteNewAccountResponse {
   deleted?: boolean;
-  user_not_found?: boolean;
   error?: string;
 }
 

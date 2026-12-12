@@ -69,7 +69,10 @@ try {
         }
         $output->verif_code_resent = true;
     } else {
-        $output->user_not_found = true;
+        // unknown address: the same body a resent code gets, without sending
+        // one - the response must not separate registered from unknown
+        // addresses ("if the address is registered, a code has been sent")
+        $output->verif_code_resent = true;
     }
 } catch (Throwable $e) {
     http_response_code(500);
