@@ -1,0 +1,7 @@
+# The curated logos are plain Apache-served SVG/PNG in the API origin. A
+# script-bearing SVG opened directly in a browser would execute there, so the
+# same CSP that get_crypto_icon.php applies to relaid icons applies here too
+# (audit #6).
+<IfModule mod_headers.c>
+  Header always set Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'"
+</IfModule>

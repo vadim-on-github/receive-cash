@@ -4,6 +4,9 @@ Options -MultiViews
   Header set Access-Control-Allow-Credentials true
   Header set Access-Control-Allow-Headers "*"
   Header set Vary "Origin"
+  Header always set Strict-Transport-Security "max-age=31536000"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
 </IfModule>
 RewriteEngine On
 RewriteCond %{HTTP_HOST} ^receive\.cash [NC]
