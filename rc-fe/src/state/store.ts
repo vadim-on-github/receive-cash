@@ -405,7 +405,9 @@ const accountSlice = createSlice({
     newUserRegistered(state) { state.newUserRegistered = true; },
     newUserPasswordWasSet(state) { state.newUserPasswordSet = true; },
     newUserOfferedToLogin(state) {
-      state.newUserPasswordSet = true;
+      // regUserOfferedToLogin only: newUserPasswordSet must stay false - the
+      // password existed before this visit, and the form shows the
+      // "already registered & verified" offer, not the created-account alert
       state.regUserOfferedToLogin = true;
     },
     regUserOfferedToLoginSet(state, {payload}: PayloadAction<boolean>) { state.regUserOfferedToLogin = payload; },

@@ -155,7 +155,7 @@ function RegistrationForm() {
                                     </>
                                 ) : ''}
 
-                                {registered && !verified && !passwordSet ? (
+                                {registered && !verified && !passwordSet && !offeredToLogin ? (
                                     <>
                                         <Form.Group className="mb-3" controlId="verifCode">
                                             <Form.Label>{email}</Form.Label>
@@ -254,7 +254,7 @@ function RegistrationForm() {
                                     </Form.Text>
                                 )}
                             </Col>
-                            {!passwordSet ?
+                            {!passwordSet && !offeredToLogin ?
                                 <Col className={'account-provider-method'}>
                                     <div className='d-flex justify-content-center gap-3 '>
                                         {(['Google', 'Facebook', 'Twitter', 'GitHub'] as const).map(provider => {

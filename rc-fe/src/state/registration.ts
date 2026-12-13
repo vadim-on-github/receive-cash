@@ -257,8 +257,11 @@ export async function setNewUserPass() {
 }
 
 export async function cancelUserReg() {
-  const {newUserRegistered, newUserPasswordSet} = getState().account;
-  if (newUserRegistered && !newUserPasswordSet) {
+  // offeredToLogin: the address belongs to an existing account - cancelling
+  // the offer ("No", or closing the modal) must not ask the server to delete
+  // its row the way an abandoned in-progress registration is deleted
+  const {newUserRegistered, newUserPasswordSet, regUserOfferedToLogin} = getState().account;
+  if (newUserRegistered && !newUserPasswordSet && !regUserOfferedToLogin) {
     await deleteNewAccount();
   }
   dispatch(accountActions.registrationReset());
