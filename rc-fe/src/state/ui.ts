@@ -25,9 +25,15 @@ export function closeLoginForm() {
 
 export const openRegForm = () => dispatch(uiActions.regFormSet(true));
 
-export function closeRegForm() {
+export function closeRegForm(keepSaveIntent = false) {
   const {ui, account} = getState();
   dispatch(uiActions.regFormSet(false));
+  if (keepSaveIntent && account.loggedInUser === '') {
+    // "Yes, log in" handoff: the login form takes over the flow, so the
+    // draft-save intent has to survive - loginWithEmailPass opens the
+    // SavePage modal with it once the login succeeds (F-03)
+    return;
+  }
   dispatch(uiActions.savePageIntentSet(false));
   dispatch(uiActions.savePageModalSet(ui.savePageIntent && account.loggedInUser !== ''));
 }

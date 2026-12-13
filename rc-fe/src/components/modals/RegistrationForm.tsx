@@ -51,6 +51,13 @@ function RegistrationForm() {
         setVerifError('');
     }
 
+    const setPassword = (e: FormEvent<HTMLInputElement>) => {
+        setRegistrationPass(e);
+        // the password step's server errors arrive in the same slot as the
+        // code step's (newUserVerifError) - retype clears the stale text (F-04)
+        setVerifError('');
+    }
+
     const emailKeyboardEntry = (e: KeyboardEvent<HTMLInputElement>) => {
         const code = (e.keyCode ? e.keyCode : e.which);
         if (code === 13) { //Enter
@@ -88,7 +95,7 @@ function RegistrationForm() {
                 (socialUserRegistered ? ' socialUserRegistered ' : '') +
                 (registered && verified && passwordSet ? ' accountCreated ' : '')
             }
-            onHide={closeRegForm}
+            onHide={() => closeRegForm()}
             size={loggedIn || offeredToLogin || socialUserRegistered || (registered && verified && passwordSet) ? 'sm' : 'lg'}
             onExited={() => {
                 if (verified) {
@@ -212,9 +219,15 @@ function RegistrationForm() {
                                                 placeholder='Password'
                                                 autoFocus
                                                 disabled={registering}
-                                                onInput={setRegistrationPass}
+                                                onInput={setPassword}
                                                 onKeyUp={passwordKeyboardEntry}
                                             />
+                                            {verifError !== '' ? (
+                                                <Form.Text
+                                                    className={'text-danger text-start text-input-error d-block'}>
+                                                    {liveVerifError}
+                                                </Form.Text>
+                                            ) : ''}
                                         </Form.Group>
 
                                         <div className="d-flex mt-3 align-items-center">
@@ -281,7 +294,7 @@ function RegistrationForm() {
                     <Button
                         type='button'
                         variant={'primary'}
-                        onClick={closeRegForm}
+                        onClick={() => closeRegForm()}
                         autoFocus
                     >Cool!</Button>
                 </Modal.Footer>
@@ -292,7 +305,10 @@ function RegistrationForm() {
                         variant={'success'}
                         autoFocus
                         onClick={() => {
-                            closeRegForm();
+                            // keep the draft-save intent: it is consumed by
+                            // loginWithEmailPass, which opens the SavePage
+                            // modal after the login succeeds (F-03)
+                            closeRegForm(true);
                             setLoginEmail(email);
                             openLoginForm();
                         }}
