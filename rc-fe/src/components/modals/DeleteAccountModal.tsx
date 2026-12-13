@@ -10,7 +10,7 @@ import type {FormEvent, KeyboardEvent} from 'react';
 export function DeleteAccountModal() {
     const theme = useAppSelector((state) => state.theme.theme);
     const shown = useAppSelector((state) => state.ui.deleteAccountModalShown);
-    const {loggedInUser, loginProvider, deletingAccount, accountDeleted: deleted} =
+    const {loggedInUser, loginProvider, deletingAccount, accountDeleted: deleted, deleteAccountError: deleteError} =
         useAppSelector((state) => state.account);
     const [password, setPassword] = useState('');
     const [passwordError, setPasswordError] = useState('');
@@ -118,6 +118,9 @@ export function DeleteAccountModal() {
                         </p>
                     </>
                 )}
+                {deleteError !== '' ? (
+                    <Alert variant={"danger"} className={'mb-0 mt-3'}>{deleteError}</Alert>
+                ) : ''}
             </Modal.Body>
             <Modal.Footer className={'justify-content-center'}>
                 {deleted ? (

@@ -287,6 +287,8 @@ interface AccountState {
   resettingPassword: boolean;
   deletingAccount: boolean;
   accountDeleted: boolean;
+  /** last account-deletion failure, shown in the deletion modal; '' when none */
+  deleteAccountError: string;
 }
 
 /** payload of loginOfferedRegistration - the credentials are carried over from the login form */
@@ -352,6 +354,7 @@ const accountSlice = createSlice({
     resettingPassword: false,
     deletingAccount: false,
     accountDeleted: false,
+    deleteAccountError: '',
   } as AccountState,
   reducers: {
     sessionStarted(state, {payload}: PayloadAction<{uid: string, provider: string}>) {
@@ -493,6 +496,7 @@ const accountSlice = createSlice({
     },
     deletingAccountSet(state, {payload}: PayloadAction<boolean>) { state.deletingAccount = payload; },
     accountDeletedSet(state, {payload}: PayloadAction<boolean>) { state.accountDeleted = payload; },
+    deleteAccountErrorSet(state, {payload}: PayloadAction<string>) { state.deleteAccountError = payload; },
     // dispatched when the router lands on a different page: in-flight flags
     // would otherwise stay stuck if a navigation interrupted a flow
     accountTransientReset(state) {
@@ -506,6 +510,7 @@ const accountSlice = createSlice({
       state.verifyingCodeForPassResetAsync = false;
       state.resettingPassword = false;
       state.deletingAccount = false;
+      state.deleteAccountError = '';
     },
   },
 });

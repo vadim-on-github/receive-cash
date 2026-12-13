@@ -45,6 +45,7 @@ export const openDeleteAccountModal = () => dispatch(uiActions.deleteAccountModa
 export function closeDeleteAccountModal() {
   dispatch(uiActions.deleteAccountModalSet(false));
   dispatch(accountActions.accountDeletedSet(false));
+  dispatch(accountActions.deleteAccountErrorSet(''));
 }
 
 export const openSavePageModal = () => dispatch(uiActions.savePageModalSet(true));

@@ -364,60 +364,76 @@ export async function deleteAccount(password?: string) {
     });
   };
   dispatch(accountActions.deletingAccountSet(true));
+  dispatch(accountActions.deleteAccountErrorSet(''));
 
   //delete user's pages and uid from custom users table
-  if (getState().userPages.userPages.length === 0) await getUserPages();
-  const batch = writeBatch(db);
-  getState().userPages.userPages.filter(page => page.id !== 'draft').forEach(page => {
-    batch.delete(doc(db, 'pages', page.id));
-  });
-  batch.delete(doc(db, 'users', getState().account.loggedInUser));
-
-  //re-login so we could delete the uid in firebase (have to be recently logged in order to delete a uid)
-  const auth = getAuth();
-  const user = auth.currentUser!;
-  let userDeleted = false;
-  if (getState().account.loginProvider === 'email and password') {
-    await signOut(auth);
-    const token = await get_custom_token();
-    if (LOGGING) console.log(token);
-    if (token.token) {
-      await signInWithCustomToken(auth, token.token).then(async () => {
-        await batch.commit();
-        await deleteUser(user).then(async () => {
-          const accountDeletion = await delete_email_account();
-          if (LOGGING) console.log(accountDeletion);
-          userDeleted = true;
-        }).catch(err => {
-          console.error('Was unable to delete user');
-          console.error(err);
-        });
-      }).catch(err => {
-        console.error('Was unable to sign into firebase');
-        console.error(err);
-      });
-    }
-  } else {
-    const provider: AuthProvider | '' =
-      getState().account.loginProvider === 'Facebook' ? new FacebookAuthProvider() :
-        getState().account.loginProvider === 'Twitter' ? new TwitterAuthProvider() :
-          getState().account.loginProvider === 'Google' ? new GoogleAuthProvider() :
-            getState().account.loginProvider === 'GitHub' ? new GithubAuthProvider() : '';
-    await reauthenticateWithPopup(user, provider as AuthProvider).then(async () => {
-      await batch.commit();
-      await deleteUser(user).then(async () => {
-        userDeleted = true;
-      }).catch(err => {
-        console.error('Was unable to delete user');
-        console.error(err);
-      });
-    }).catch(err => {
-      console.error('Was unable to reauthenticate');
-      console.error(err);
+  //whether the Firestore batch has committed - its deletes are irreversible,
+  //so a later failure has to re-create the profile document (best effort)
+  let batchCommitted = false;
+  try {
+    if (getState().userPages.userPages.length === 0) await getUserPages();
+    const batch = writeBatch(db);
+    getState().userPages.userPages.filter(page => page.id !== 'draft').forEach(page => {
+      batch.delete(doc(db, 'pages', page.id));
     });
-  }
+    batch.delete(doc(db, 'users', getState().account.loggedInUser));
 
-  if (userDeleted) {
+    //re-login so we could delete the uid in firebase (have to be recently logged in order to delete a uid)
+    const auth = getAuth();
+    if (getState().account.loginProvider === 'email and password') {
+      await signOut(auth);
+      const token = await get_custom_token();
+      if (LOGGING) console.log(token);
+      if (!token.token) {
+        throw new Error('create_custom_token returned no token');
+      }
+      // the fresh session is the recent login: deleting with the user object
+      // captured before the sign-out answers auth/requires-recent-login (F-06)
+      const credential = await signInWithCustomToken(auth, token.token);
+
+      // the Firestore deletes run while the fresh session is the current one:
+      // the rules reserve them to the document's owner, and a successful
+      // deleteUser() signs the session out, so committing after it is denied
+      await batch.commit();
+      batchCommitted = true;
+
+      try {
+        await deleteUser(credential.user);
+      } catch (err) {
+        // one retry: a refused delete leaves the fresh session signed in, and
+        // a transient blip is the realistic failure once the login is recent
+        if (!auth.currentUser) {
+          throw err;
+        }
+        console.error('Retrying user deletion');
+        console.error(err);
+        await deleteUser(auth.currentUser!);
+      }
+
+      const accountDeletion = await delete_email_account();
+      if (LOGGING) console.log(accountDeletion);
+    } else {
+      const provider: AuthProvider | '' =
+        getState().account.loginProvider === 'Facebook' ? new FacebookAuthProvider() :
+          getState().account.loginProvider === 'Twitter' ? new TwitterAuthProvider() :
+            getState().account.loginProvider === 'Google' ? new GoogleAuthProvider() :
+              getState().account.loginProvider === 'GitHub' ? new GithubAuthProvider() : '';
+      const user = auth.currentUser!;
+      try {
+        await reauthenticateWithPopup(user, provider as AuthProvider);
+      } catch (err) {
+        // a closed popup is the user backing out, not a failed deletion
+        const code = (err as {code?: string}).code;
+        if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+          return;
+        }
+        throw err;
+      }
+      await batch.commit();
+      batchCommitted = true;
+      await deleteUser(user);
+    }
+
     if (window.location.pathname.match(/\/user\/pages/)) {
       getNavigate()('/', {replace: true});
     } else {
@@ -428,11 +444,24 @@ export async function deleteAccount(password?: string) {
         }
       });
     }
-    logOut();
+    await logOut();
     dispatch(accountActions.accountDeletedSet(true));
     dispatch(accountActions.socialUserRegisteredSet(false));
+  } catch (error) {
+    console.error('Account deletion failed');
+    console.error(error);
+    if (batchCommitted) {
+      // the batch deleted the pages and the profile document but the Auth
+      // deletion did not happen: re-create the profile document so the
+      // account stays usable (its pages are gone in that case)
+      await setDoc(doc(db, 'users', getState().account.loggedInUser), {
+        loginProvider: getState().account.loginProvider,
+      }).catch(() => undefined);
+    }
+    dispatch(accountActions.deleteAccountErrorSet('Account deletion failed. Please try again.'));
+  } finally {
+    dispatch(accountActions.deletingAccountSet(false));
   }
-  dispatch(accountActions.deletingAccountSet(false));
 }
 
 export async function deleteNewAccount() {
