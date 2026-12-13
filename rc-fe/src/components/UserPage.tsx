@@ -210,7 +210,8 @@ export function UserPage(props: UserPageProps) {
                                                     value={newSlug}
                                                     onInput={(e) => {
                                                         props.clearPageLinkError(page.id);
-                                                        setNewSlug(e.currentTarget.value.replace(/[^a-zA-Z0-9\-_]/, ''))
+                                                        // page handles are stored all-lowercase (see setNewPageSlug)
+                                                        setNewSlug(e.currentTarget.value.toLowerCase().replace(/[^a-z0-9\-_]/g, ''))
                                                     }}
                                                     onKeyUp={fldKeyboardPress}
                                                 />

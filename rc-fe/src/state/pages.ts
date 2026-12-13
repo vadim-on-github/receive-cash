@@ -212,7 +212,9 @@ export const setNewPageTitle = (e: FormEvent<HTMLInputElement>) =>
   dispatch(userPagesActions.newPageTitleSet(e.currentTarget.value));
 
 export const setNewPageSlug = (e: FormEvent<HTMLInputElement>) => {
-  dispatch(userPagesActions.newPageSlugSet(e.currentTarget.value.replace(/[^a-zA-Z0-9\-_]/, '')));
+  // page handles are stored all-lowercase so that urls can resolve
+  // case-insensitively (see the lowercase fallback in listenToPageData)
+  dispatch(userPagesActions.newPageSlugSet(e.currentTarget.value.toLowerCase().replace(/[^a-z0-9\-_]/g, '')));
   dispatch(userPagesActions.slugConflictSet(false));
 };
 

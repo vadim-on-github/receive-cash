@@ -1,4 +1,4 @@
-import {doc, onSnapshot, updateDoc, type Unsubscribe} from 'firebase/firestore';
+import {doc, getDoc, onSnapshot, updateDoc, type Unsubscribe} from 'firebase/firestore';
 import {db} from '../firebase-config';
 import {store, pageActions, LOGGING} from './store';
 import {getNavigate} from './navigation';
@@ -18,6 +18,8 @@ export const clearNewCryptoNameError = () => dispatch(pageActions.newCryptoNameE
 export function listenToPageData() {
   if (listenToPageDataSnapshot !== null) return;
   const {pageSlug} = getState().route;
+  // cryptos routes always carry a slug - without one there is no page to listen to
+  if (!pageSlug) return;
 
   dispatch(pageActions.pageLoadStarted());
   if (LOGGING) console.log('starting to listen to page ' + pageSlug);
@@ -35,11 +37,36 @@ export function listenToPageData() {
         owner: pageData.owner,
         cryptos: pageData.cryptos ? pageData.cryptos.map((crypto) => ({...crypto})) : undefined,
       }));
+    } else if (pageSlug !== pageSlug.toLowerCase()) {
+      // page ids are case-sensitive in Firestore - when the url slug carries
+      // uppercase letters and no such page exists, fall back to the
+      // all-lowercase id so urls like /Bob resolve to /bob
+      redirectToLowercasePage(pageSlug);
     } else {
       dispatch(pageActions.pageNotFound());
     }
   });
 
+}
+
+/** resolves a page whose url slug has uppercase letters under its all-lowercase
+ * id: redirects to the lowercase url (keeping the crypto part) when such a page
+ * exists, shows the usual "page not found" otherwise */
+async function redirectToLowercasePage(pageSlug: string) {
+  const lowercaseSlug = pageSlug.toLowerCase();
+  if (LOGGING) console.log('no page ' + pageSlug + ', trying ' + lowercaseSlug);
+  const lowercaseDoc = await getDoc(doc(db, `pages/${lowercaseSlug}`));
+  // the user may have navigated elsewhere while the lookup was in flight
+  if (getState().route.pageSlug !== pageSlug) return;
+  if (lowercaseDoc.exists()) {
+    // drop the listener on the missing doc so the next listening tick attaches
+    // to the lowercase page, then canonicalize the url
+    stopListeningToPageData();
+    const {requestedCrypto} = getState().route;
+    getNavigate()('/' + lowercaseSlug + (requestedCrypto ? '/' + requestedCrypto : ''), {replace: true});
+  } else {
+    dispatch(pageActions.pageNotFound());
+  }
 }
 
 export function stopListeningToPageData() {
