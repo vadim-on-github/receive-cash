@@ -12,7 +12,18 @@ import {
   type User,
 } from 'firebase/auth';
 import axios from 'axios';
-import {collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where, writeBatch} from 'firebase/firestore';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch
+} from 'firebase/firestore';
 import {db} from '../firebase-config';
 import {store, accountActions, uiActions, pageActions, userPagesActions, LOGGING} from './store';
 import {validateEmail} from './utils';
@@ -20,7 +31,15 @@ import {closeLoginForm, openRegForm} from './ui';
 import {getUserPages} from './pages';
 import {getNavigate} from './navigation';
 import type {AuthProvider} from 'firebase/auth';
-import type {LoginResponse, ThrottleResponse, CustomTokenResponse, SocialProvider, AuthMethod, DeleteAccountResponse, DeleteNewAccountResponse} from '../types';
+import type {
+  LoginResponse,
+  ThrottleResponse,
+  CustomTokenResponse,
+  SocialProvider,
+  AuthMethod,
+  DeleteAccountResponse,
+  DeleteNewAccountResponse
+} from '../types';
 
 const {dispatch, getState} = store;
 
@@ -101,7 +120,15 @@ export function loginHandler(uid: string, inBackground = false) {
   getUser(uid).then(userDoc => {
     const userData = userDoc.data();
     if (userDoc.exists()) {
-      closeLoginForm();
+      // close the login form without closeLoginForm()'s abandon semantics:
+      // this handler also runs from the auth-state listener when the
+      // account-creation sign-in completes, and closeLoginForm() clears
+      // savePageIntent - wiping the floppy icon's draft-save intent before
+      // the user's Cool! click could consume it, so the SavePage modal never
+      // opened. The login modal closes itself on a successful login
+      // (loginWithEmailPass), and a user-initiated close still goes through
+      // closeLoginForm() and abandons the intent as before.
+      dispatch(uiActions.loginFormSet(false));
       dispatch(accountActions.sessionStarted({uid, provider: userData!.loginProvider}));
       dispatch(accountActions.loginEmailSet(''));
       dispatch(accountActions.loginPassSet(''));
@@ -143,7 +170,11 @@ export function logOut(): Promise<void> {
 }
 
 export async function loginWithEmailPass() {
-  const postLogin = function (overrides: {email?: string; pass?: string; migrationDone?: boolean} = {}): Promise<LoginResponse> {
+  const postLogin = function (overrides: {
+    email?: string;
+    pass?: string;
+    migrationDone?: boolean
+  } = {}): Promise<LoginResponse> {
     return new Promise(function (resolve, reject) {
       const {loginEmail, loginPass} = getState().account;
       const data: Record<string, string | number> = {
@@ -181,7 +212,7 @@ export async function loginWithEmailPass() {
   } catch (error) {
     // 429 from the login lockout / per-IP backstop carries {error, retryAt};
     // the login form renders a live countdown from the absolute timestamp
-    const throttle = (error as {response?: {data?: ThrottleResponse}} | undefined)?.response?.data;
+    const throttle = (error as { response?: { data?: ThrottleResponse } } | undefined)?.response?.data;
     if (throttle?.retryAt) {
       dispatch(accountActions.loginLockoutSet(throttle.retryAt));
     } else {
@@ -423,7 +454,7 @@ export async function deleteAccount(password?: string) {
         await reauthenticateWithPopup(user, provider as AuthProvider);
       } catch (err) {
         // a closed popup is the user backing out, not a failed deletion
-        const code = (err as {code?: string}).code;
+        const code = (err as { code?: string }).code;
         if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
           return;
         }

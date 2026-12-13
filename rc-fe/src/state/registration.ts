@@ -132,16 +132,27 @@ export async function saveNewUserPass() {
   if (LOGGING) console.log(savingNewUserPass);
 
   if (savingNewUserPass.password_set) {
-    dispatch(accountActions.newUserPasswordWasSet());
     const uid = savingNewUserPass.uid!;
-    const signedInToFirebase = await signIntoFirebase(savingNewUserPass.firebase_token!);
-    if (signedInToFirebase) {
+    try {
+      await signIntoFirebase(savingNewUserPass.firebase_token!);
       await setDoc(doc(db, `users/${uid}`), {
         loginProvider: 'email and password',
       });
+      // session first, success alert second: the alert is what renders the
+      // Cool! button, and closeRegForm() plus the modal's onExited reset read
+      // loggedInUser at click time - with the alert already up while the
+      // session was still starting, an early Cool! click skipped both the
+      // draft-save handoff (no SavePage modal) and the registration reset,
+      // leaking the created-state flag into the next reg-modal open (F-08)
       dispatch(accountActions.sessionStarted({uid, provider: 'email and password'}));
-    } else {
-      console.error('Error signing into Firebase');
+      dispatch(accountActions.newUserPasswordWasSet());
+    } catch (error) {
+      // no session, so no success alert: the form returns to its enabled
+      // password step and the spinner is released below; the created row keeps
+      // its password, so cancelUserReg's delete request is refused by the
+      // backend's password guard
+      console.error('Error signing into Firebase', error);
+      dispatch(accountActions.newUserVerifErrorSet('Something went wrong :('));
     }
   } else {
     dispatch(accountActions.newUserVerifErrorSet(savingNewUserPass.verif_error ?? ''));
