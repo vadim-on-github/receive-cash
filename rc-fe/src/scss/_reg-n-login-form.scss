@@ -96,6 +96,53 @@
   }
 }
 
+// Password step (passwordStep class): the verified email renders inline with a
+// green tick in a label. A long email used to push the tick onto the next line
+// because the dialog was capped at its 550px design width and its two columns
+// split that width 50/50 regardless of content. Let the dialog grow just enough
+// for the email + tick to stay on one line.
+@media (min-width: 576px) {
+  .reg-form.modal-dialog.passwordStep:not(.offeredToLogin):not(.accountCreated):not(.socialUserRegistered) {
+    width: fit-content;
+    // keep the 550px design width as the floor, and never grow past the viewport
+    min-width: min(550px, 95%);
+    max-width: 95%;
+
+    // Size the columns by content instead of splitting the dialog 50/50: the
+    // provider column keeps exactly its icon width, the email column takes the
+    // width its email label needs, and the dialog grows to match. Explicit
+    // max-content flex-basis is required because Bootstrap's `.row > *` gives
+    // the columns width: 100%, which would become a 100%-of-row flex base size
+    // under basis auto and force them to wrap onto separate lines.
+    .email-pass-method {
+      flex: 1 1 max-content;
+      // a little slack between the label and the column border
+      padding-right: calc(1rem + .25rem);
+    }
+
+    .account-provider-method {
+      flex: 0 0 max-content;
+    }
+
+    // The intro paragraph and helper texts must not drive the dialog's
+    // intrinsic (fit-content) width: inline-size containment zeroes their
+    // intrinsic contribution, so only the email label sets the width. Their
+    // rendered layout is unaffected - they still fill and wrap at their real
+    // width.
+    .modal-body > p,
+    .email-pass-method .form-text,
+    .email-pass-method > .d-flex.mt-3 {
+      contain: inline-size;
+    }
+
+    // an email wider than the viewport cap wraps inside the modal instead of
+    // bleeding past its edge
+    .email-pass-method label {
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
 .reg-form, .login-form, .reset-pass-form {
   .loading-flasher {
     &::after {

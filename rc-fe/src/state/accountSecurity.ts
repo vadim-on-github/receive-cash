@@ -1,7 +1,7 @@
 import axios from 'axios';
-import {store, accountActions, uiActions, LOGGING} from './store';
+import {store, accountActions, uiActions, userPagesActions, LOGGING} from './store';
 import {validateEmail} from './utils';
-import {loginWithEmailPass} from './auth';
+import {loginWithEmailPass, signIntoFirebase} from './auth';
 import {errorTextFromResponse, throttleDataFromResponse} from './utils';
 import type {EmailChangeFailedPayload} from './store';
 import type {
@@ -65,7 +65,9 @@ export async function saveNewPassword(currentPassword: string, newPassword: stri
       }).then(function (response) {
         resolve(response.data);
       }).catch(function (error) {
-        console.error(error);
+        // the request body carries the password or verification code - log
+        // the failure without it (audit #16)
+        console.error('Request failed:', error.message);
         reject(error);
       });
     });
@@ -87,6 +89,21 @@ export async function saveNewPassword(currentPassword: string, newPassword: stri
   if (LOGGING) console.log(saveNewPasswordResult);
   if (saveNewPasswordResult.changed) {
     dispatch(accountActions.passwordChangeSucceeded());
+    // the password change revoked every Firebase session issued before it -
+    // this device's included: sign in again with the fresh token the endpoint
+    // minted after the revocation, so the current device keeps its session
+    // while every other device is signed out (audit #13)
+    if (saveNewPasswordResult.token) {
+      try {
+        await signIntoFirebase(saveNewPasswordResult.token);
+      } catch {
+        // without a fresh session the current one stops refreshing within
+        // the hour (it was revoked) - sign out visibly instead of a session
+        // that half-works
+        dispatch(accountActions.loggedOut());
+        dispatch(userPagesActions.userPagesSet([]));
+      }
+    }
   } else {
     dispatch(accountActions.passwordChangeFailed(
       saveNewPasswordResult.error ? saveNewPasswordResult.error : 'Something went wrong :('
@@ -127,7 +144,9 @@ export async function saveNewEmail(currEmail: string, newEmail: string, password
       }).then(function (response) {
         resolve(response.data);
       }).catch(function (error) {
-        console.error(error);
+        // the request body carries the password or verification code - log
+        // the failure without it (audit #16)
+        console.error('Request failed:', error.message);
         reject(error);
       });
     });
@@ -202,7 +221,9 @@ export async function confirmNewEmail(currEmail: string, verifCode: string) {
       }).then(function (response) {
         resolve(response.data);
       }).catch(function (error) {
-        console.error(error);
+        // the request body carries the password or verification code - log
+        // the failure without it (audit #16)
+        console.error('Request failed:', error.message);
         reject(error);
       });
     });
@@ -257,7 +278,9 @@ export async function verifyEmailAndSendVerifCodeForPassReset() {
       }).then(function (response) {
         resolve(response.data);
       }).catch(function (error) {
-        console.error(error);
+        // the request body carries the password or verification code - log
+        // the failure without it (audit #16)
+        console.error('Request failed:', error.message);
         reject(error);
       });
     });
@@ -302,7 +325,9 @@ export async function verifyCodeForPasswordReset() {
       }).then(function (response) {
         resolve(response.data);
       }).catch(function (error) {
-        console.error(error);
+        // the request body carries the password or verification code - log
+        // the failure without it (audit #16)
+        console.error('Request failed:', error.message);
         reject(error);
       });
     });
@@ -357,7 +382,9 @@ export async function resetPasswordAndLogin(newPass: string) {
       }).then(function (response) {
         resolve(response.data);
       }).catch(function (error) {
-        console.error(error);
+        // the request body carries the password or verification code - log
+        // the failure without it (audit #16)
+        console.error('Request failed:', error.message);
         reject(error);
       });
     });

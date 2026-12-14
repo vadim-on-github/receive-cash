@@ -1,9 +1,10 @@
 Options -MultiViews
 <IfModule mod_headers.c>
-  Header set Access-Control-Allow-Origin "https://receive.cash,https://auth.receive.cash,http://localhost:3000"
-  Header set Access-Control-Allow-Credentials true
-  Header set Access-Control-Allow-Headers "*"
-  Header set Vary "Origin"
+  # no CORS headers here: the frontend host is not fetched cross-origin - the
+  # API endpoints that answer cross-origin requests from the site carry their
+  # own Access-Control-Allow-Origin on the backend host. The old multi-origin
+  # header was invalid (browsers reject several origins in one header) and
+  # Access-Control-Allow-Credentials was pointless without cookies (audit #15)
   Header always set Strict-Transport-Security "max-age=31536000"
   Header always set X-Content-Type-Options "nosniff"
   Header always set X-Frame-Options "DENY"

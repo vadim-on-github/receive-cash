@@ -25,7 +25,13 @@ require_once 'db.php';
 require_once 'passwords.php';
 require_once 'codes.php';
 require_once 'lockout.php';
+require_once 'ipratelimit.php';
+require_once 'googleToken.php';
 require_once 'sendEmail.php';
+
+// errors go to the log only - never to the client
+ini_set('display_errors', '0');
+error_reporting(E_ALL);
 
 $output = new stdClass();
 
@@ -52,6 +58,15 @@ if ($missing !== null) {
 $verif_code = normalize_code((string)$verif_code);
 
 try {
+  // per-IP backstop on the code verification endpoints (audit #8), before any
+  // database work - the same default 30/15-minutes window its siblings use
+  $ipBlockedFor = ip_rate_limit('verify');
+  if ($ipBlockedFor > 0) {
+    http_response_code(429);
+    echo json_encode(throttle_response($ipBlockedFor, 'Too many attempts.'));
+    return;
+  }
+
   $conn = db_connect();
   $emailToken = md5($email);
   $result = db_query(
@@ -81,6 +96,30 @@ try {
       $output->password_reset = true;
       // a successful reset resets the lockout counters
       lockout_reset($conn, $emailToken, $user);
+
+      // sessions minted for the old password cannot outlive it (audit #13):
+      // every Firebase session issued to the account before now stops being
+      // refreshable. The reset flow has no session of its own to keep, so
+      // every existing one belongs to a signed-out device or an intruder.
+      // Best effort: a failed revocation is logged, never an answer change.
+      $newUid = (string)($user['uid'] ?? '');
+      if ($newUid !== '') {
+        revoke_firebase_sessions($newUid);
+      }
+      if (empty($user['uid_migrated'])) {
+        // the legacy Firebase user (md5 uid) still exists until the account's
+        // uid migration completes, and may still hold sessions under it
+        revoke_firebase_sessions($emailToken);
+      }
+
+      // notification to the address that completed the reset (audit #13) -
+      // the plain address is available only here, from the request. Its
+      // failure is logged by send_email and must not un-report the reset.
+      send_email(
+        'Password reset - Receive.cash',
+        'Your account password has been reset.',
+        $email
+      );
     } else {
       if ($storedCode !== '' && !$codeCorrect) {
         // wrong code: count the miss; the 5th kills the code (the same

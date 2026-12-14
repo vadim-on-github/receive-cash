@@ -2,7 +2,8 @@ Options -Indexes
 <IfModule mod_headers.c>
   Header set Access-Control-Allow-Methods "GET, POST, OPTIONS, PUT, DELETE"
   Header set Access-Control-Allow-Origin "https://receive.cash"
-  Header set Access-Control-Allow-Credentials true
+  # no Allow-Credentials: the API uses no cookies, every frontend call runs
+  # withCredentials: false (audit #15)
   Header set Access-Control-Allow-Headers "*"
   Header set Vary "Origin"
   Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"

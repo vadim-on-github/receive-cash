@@ -1,4 +1,8 @@
 <?php
+// errors go to the log only - never to the client
+ini_set('display_errors', '0');
+error_reporting(E_ALL);
+
 global $siteUrl;
 require_once 'env.php';
 require_once 'ipratelimit.php';
@@ -132,7 +136,6 @@ function fetch_icon(string $url): ?array
     ]);
     curl_exec($ch);
     $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-    curl_close($ch);
 
     if ($status !== 200 || $oversized) {
         return null;

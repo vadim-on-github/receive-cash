@@ -49,6 +49,11 @@ function send_email($subject, $message, $to)
     $mail->send();
     return true;
   } catch (Exception $e) {
-    return $mail->ErrorInfo;
+    // the real error goes to the log only: unauthenticated callers trigger
+    // sends (signup, resend) and must never read SMTP or library internals
+    // (audit #9). The generic string is truthy, so every caller's strict
+    // `!== true` test still sees the failure.
+    error_log('send_email failed (' . $subject . ' to ' . $to . '): ' . $mail->ErrorInfo);
+    return 'Sending the email failed. Please try again.';
   }
 }

@@ -54,7 +54,9 @@ export async function sendNewUserEmailVerifCode() {
       }).then(function (response) {
         resolve(response.data);
       }).catch(function (error) {
-        console.error(error);
+        // the request body carries the email or verification code - log the
+        // failure without it (audit #16)
+        console.error('Request failed:', error.message);
         reject(error);
       });
     });
@@ -109,7 +111,9 @@ export async function saveNewUserPass() {
       }).then(function (response) {
         resolve(response.data);
       }).catch(function (error) {
-        console.error(error);
+        // the request body carries the email or verification code - log the
+        // failure without it (audit #16)
+        console.error('Request failed:', error.message);
         reject(error);
       });
     });
@@ -177,7 +181,9 @@ export async function verifyNewUser() {
       }).then(function (response) {
         resolve(response.data);
       }).catch(function (error) {
-        console.error(error);
+        // the request body carries the email or verification code - log the
+        // failure without it (audit #16)
+        console.error('Request failed:', error.message);
         reject(error);
       });
     });
@@ -225,7 +231,9 @@ export async function setNewUserPass() {
       }).then(function (response) {
         resolve(response.data);
       }).catch(function (error) {
-        console.error(error);
+        // the request body carries the email or verification code - log the
+        // failure without it (audit #16)
+        console.error('Request failed:', error.message);
         reject(error);
       });
     });

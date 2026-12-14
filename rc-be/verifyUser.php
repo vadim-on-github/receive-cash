@@ -1,5 +1,10 @@
 <?php
 header('Content-Type: application/json');
+
+// errors go to the log only - never to the client
+ini_set('display_errors', '0');
+error_reporting(E_ALL);
+
 require_once 'env.php';
 require_once 'db.php';
 require_once 'codes.php';

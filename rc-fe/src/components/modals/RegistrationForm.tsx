@@ -93,7 +93,10 @@ function RegistrationForm() {
                 (registering ? 'registeringUser' : '') +
                 (offeredToLogin ? ' offeredToLogin ' : '') +
                 (socialUserRegistered ? ' socialUserRegistered ' : '') +
-                (registered && verified && passwordSet ? ' accountCreated ' : '')
+                (registered && verified && passwordSet ? ' accountCreated ' : '') +
+                // password step: the verified email + green tick render inline in a
+                // label - the dialog needs to grow to keep them on one line
+                (registered && verified && !passwordSet && !offeredToLogin ? ' passwordStep ' : '')
             }
             onHide={() => closeRegForm()}
             size={loggedIn || offeredToLogin || socialUserRegistered || (registered && verified && passwordSet) ? 'sm' : 'lg'}

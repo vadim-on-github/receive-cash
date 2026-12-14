@@ -193,8 +193,8 @@ export async function loginWithEmailPass() {
       }).then(function (response) {
         resolve(response.data);
       }).catch(function (error) {
-        console.error('ERROR!');
-        console.error(error);
+        // the request body carries the password - log the failure without it
+        console.error('Login request failed:', error.message);
         reject(error);
       });
     });
@@ -368,7 +368,8 @@ export async function deleteAccount(password?: string) {
       }).then(function (response) {
         resolve(response.data);
       }).catch(function (error) {
-        console.error(error);
+        // the request body carries the password - log the failure without it
+        console.error('Request failed:', error.message);
         reject(error);
       });
     });
@@ -389,7 +390,8 @@ export async function deleteAccount(password?: string) {
       }).then(function (response) {
         resolve(response.data);
       }).catch(function (error) {
-        console.error(error);
+        // the request body carries the password - log the failure without it
+        console.error('Request failed:', error.message);
         reject(error);
       });
     });
@@ -511,7 +513,8 @@ export async function deleteNewAccount() {
       }).then(function (response) {
         resolve(response.data);
       }).catch(function (error) {
-        console.error(error);
+        // the request body carries the password - log the failure without it
+        console.error('Request failed:', error.message);
         reject(error);
       });
     });
@@ -522,8 +525,9 @@ export async function deleteNewAccount() {
     if (LOGGING) console.log(accountDeletion);
   } catch (error) {
     // best effort: a failed cancel leaves the row to the stale-account
-    // cleanup; never leave the registration spinner stuck on it
-    console.error(error);
+    // cleanup; never leave the registration spinner stuck on it.
+    // Log the failure without the request body it carries (audit #16)
+    console.error('Registration-cancel request failed:', (error as {message?: string}).message);
   }
   dispatch(accountActions.registeringUserSet(false));
 }

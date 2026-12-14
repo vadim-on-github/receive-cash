@@ -18,7 +18,7 @@ function ShareDropdownItem(props: ShareDropdownItemProps) {
         config.text = props.text;
     }
     return (
-        <Dropdown.Item href={getShareLink(config)} className={'social-dropdown-item'} target={'_blank'}>
+        <Dropdown.Item href={getShareLink(config)} className={'social-dropdown-item'} target={'_blank'} rel={'noopener noreferrer'}>
             <SocialIcon network={props.network} className={'me-2'}/> {props.network}
         </Dropdown.Item>
     );

@@ -114,13 +114,15 @@ export interface CustomTokenResponse {
 /** change_password.php */
 export interface ChangePasswordResponse {
   changed?: boolean;
+  /** a fresh Firebase custom token, minted after the session revocation the change performs - the client signs in again with it to keep its own session */
+  token?: string;
   error?: string;
 }
 
 /** change_email.php phase 1 (request mode: email the confirmation code to the NEW address) */
 export interface ChangeEmailRequestResponse {
   change_code_sent?: boolean;
-  /** PHPMailer's ErrorInfo when the send itself failed */
+  /** the generic send-failure message when the email itself failed (the real error is logged server-side only) */
   email_error?: string;
   error?: string;
   curr_email_error?: string;

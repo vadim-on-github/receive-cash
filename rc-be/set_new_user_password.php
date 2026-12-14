@@ -1,10 +1,16 @@
 <?php
 header('Content-Type: application/json');
+
+// errors go to the log only - never to the client
+ini_set('display_errors', '0');
+error_reporting(E_ALL);
+
 require_once 'env.php';
 require_once 'db.php';
 require_once 'passwords.php';
 require_once 'uids.php';
 require_once 'codes.php';
+require_once 'ipratelimit.php';
 require_once 'sendEmail.php';
 require_once 'googleToken.php';
 
@@ -31,6 +37,15 @@ if ($policyError !== null) {
     return;
 }
 try {
+    // per-IP backstop on the code verification endpoints (audit #8), before
+    // any database work - the same default 30/15-minutes window its siblings use
+    $ipBlockedFor = ip_rate_limit('verify');
+    if ($ipBlockedFor > 0) {
+        http_response_code(429);
+        echo json_encode(throttle_response($ipBlockedFor, 'Too many attempts.'));
+        return;
+    }
+
     $conn = db_connect();
     $emailHash = md5($email);
     // only rows with no password in EITHER column are eligible (signup flow) -

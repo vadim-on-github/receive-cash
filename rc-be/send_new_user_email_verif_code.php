@@ -69,7 +69,7 @@ try {
             [$email_hash, generate_account_uid(), $verif_code]
         );
         $email_sent = send_email('Email verification - Receive.cash', 'Enter this code during registration:<br /><br /><strong>' . $verif_code . '</strong>', $email);
-        if ($email_sent) {
+        if ($email_sent === true) {
             $output->email_sent = true;
         } else {
             $output->email_error = $email_sent;
@@ -104,7 +104,7 @@ try {
             );
 
             $email_sent = send_email('Email verification - Receive.cash', 'Enter this code during registration:<br /><br /><strong>' . $verif_code . '</strong>', $email);
-            if ($email_sent) {
+            if ($email_sent === true) {
                 $output->email_sent = true;
             } else {
                 $output->email_error = $email_sent;

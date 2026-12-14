@@ -1,11 +1,17 @@
 <?php
 header('Content-Type: application/json');
+
+// errors go to the log only - never to the client
+ini_set('display_errors', '0');
+error_reporting(E_ALL);
+
 require_once 'env.php';
 require_once 'db.php';
 require_once 'passwords.php';
 require_once 'uids.php';
 require_once 'lockout.php';
 require_once 'ipratelimit.php';
+require_once 'googleToken.php';
 require_once 'sendEmail.php';
 
 $output = new stdClass();
@@ -72,15 +78,31 @@ try {
       );
       // a successful password change resets the lockout counters
       lockout_reset($conn, $accountKey, $user);
-      /*$email_sent = send_email(
-        'Password changed - Receive.cash',
-        'Your password has been changed',
-        $emailAddress
-      );
-      if ($email_sent !== true) {
-        $output->email_error = $email_sent;
-        $output->changed = false;
-      }*/
+
+      // sessions minted for the old password cannot outlive it (audit #13):
+      // every Firebase session issued to the account before now stops being
+      // refreshable - including the current device's, which is why the fresh
+      // token below is minted AFTER the revocation: the client signs in again
+      // with it and stays signed in, while every other device is signed out.
+      // Best effort: a failed revocation is logged and never changes the
+      // answer (the credential change itself has already succeeded).
+      $newUid = (string)($user['uid'] ?? '');
+      // the current session's Firebase uid: the account's random uid, or the
+      // md5 key for rows that have not authenticated since the uid column
+      // exists (their legacy session and legacy Firebase user live under it)
+      $sessionUid = $newUid !== '' ? $newUid : $accountKey;
+      revoke_firebase_sessions($sessionUid);
+      if ($newUid !== '' && empty($user['uid_migrated'])) {
+        // the legacy Firebase user (md5 uid) still exists for unmigrated rows
+        // and may hold sessions under it
+        revoke_firebase_sessions($accountKey);
+      }
+      $output->token = create_custom_token($sessionUid);
+
+      // notification note (audit #13): the server stores only the md5 of the
+      // address, so this endpoint never holds a plain address to email - the
+      // reset flow does send one. A change notification would require storing
+      // plain addresses, which the privacy promise rules out.
       $output->changed = true;
       echo json_encode($output);
       return;

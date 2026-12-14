@@ -30,7 +30,8 @@ CREATE TABLE `users` (
   `email_change_expires_at` datetime DEFAULT NULL,
   `email_change_misses` int NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uid` (`uid`)
+  UNIQUE KEY `uid` (`uid`),
+  UNIQUE KEY `email` (`email`(32))
 ) ENGINE=InnoDB AUTO_INCREMENT=161 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 ```
 

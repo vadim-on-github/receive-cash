@@ -11,6 +11,7 @@ error_reporting(E_ALL);
 require_once 'env.php';
 require_once 'db.php';
 require_once 'codes.php';
+require_once 'passwords.php';
 require_once 'lockout.php';
 require_once 'ipratelimit.php';
 require_once 'sendEmail.php';
@@ -55,17 +56,24 @@ try {
             return;
         }
 
-        // a fresh code invalidates the old one and zeroes the wrong-entry counter
-        $verif_code = generate_code(SIGNUP_CODE_LENGTH);
-        db_query(
-            $conn,
-            'UPDATE users SET verif_code = ?, verif_code_expires_at = NOW() + INTERVAL 10 MINUTE, verif_misses = 0, last_code_sent_at = NOW() WHERE email = ?',
-            'ss',
-            [$verif_code, $email_hash]
-        );
-        $email_sent = send_email('Email verification - Receive.cash', 'Enter this code during registration:<br /><br /><strong>' . $verif_code . '</strong>', $email);
-        if ($email_sent !== true) {
-            $output->email_error = $email_sent;
+        // a registration code is only for accounts still setting one up:
+        // rows that already have a password (either hash column) are past
+        // registration and never need one (audit #18). The answer stays the
+        // same verif_code_resent body a registered or unknown address gets,
+        // so the endpoint cannot be used to test for a password either.
+        if (!user_has_password($user)) {
+            // a fresh code invalidates the old one and zeroes the wrong-entry counter
+            $verif_code = generate_code(SIGNUP_CODE_LENGTH);
+            db_query(
+                $conn,
+                'UPDATE users SET verif_code = ?, verif_code_expires_at = NOW() + INTERVAL 10 MINUTE, verif_misses = 0, last_code_sent_at = NOW() WHERE email = ?',
+                'ss',
+                [$verif_code, $email_hash]
+            );
+            $email_sent = send_email('Email verification - Receive.cash', 'Enter this code during registration:<br /><br /><strong>' . $verif_code . '</strong>', $email);
+            if ($email_sent !== true) {
+                $output->email_error = $email_sent;
+            }
         }
         $output->verif_code_resent = true;
     } else {
